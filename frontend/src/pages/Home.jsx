@@ -186,6 +186,23 @@ const TAB_FILTERS = [
   { id: 'board', label: 'Board' },
 ];
 
+const LOTTERY_CARDS = [
+  {
+    id: 'lottery-2d',
+    title: '2D Lottery',
+    path: '/lottery',
+    image: '/images/lottery-2d.webp',
+    fallback: '/images/game-lottery.jpg',
+  },
+  {
+    id: 'lottery-3d',
+    title: '3D Lottery',
+    path: '/lottery/3d',
+    image: '/images/lottery-3d.webp',
+    fallback: '/images/game-lucky7.jpg',
+  },
+];
+
 const Home = () => {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('all');
@@ -208,26 +225,26 @@ const Home = () => {
       const core =
         coreRes.status === 'fulfilled' && Array.isArray(coreRes.value?.data?.data)
           ? coreRes.value.data.data.map((g) => ({
-              id: g._id || g.gameCode,
-              name: g.name,
-              category: String(g.category || 'other').toLowerCase(),
-              image: g.image || '',
-              gameCode: String(g.gameCode || '').trim().toUpperCase(),
-              isOreng: false,
-            }))
+            id: g._id || g.gameCode,
+            name: g.name,
+            category: String(g.category || 'other').toLowerCase(),
+            image: g.image || '',
+            gameCode: String(g.gameCode || '').trim().toUpperCase(),
+            isOreng: false,
+          }))
           : [];
 
       const oreng =
         orengRes.status === 'fulfilled' && Array.isArray(orengRes.value?.data?.data)
           ? orengRes.value.data.data.map((g) => ({
-              id: `oreng-${g.id}`,
-              gid: g.id,
-              name: g.name,
-              category: String(g.provider || 'other').toLowerCase(),
-              image: g.media || '',
-              gameCode: `ORENG_${g.id}`,
-              isOreng: true,
-            }))
+            id: `oreng-${g.id}`,
+            gid: g.id,
+            name: g.name,
+            category: String(g.provider || 'other').toLowerCase(),
+            image: g.media || '',
+            gameCode: `ORENG_${g.id}`,
+            isOreng: true,
+          }))
           : [];
 
       setLiveGames([...core, ...oreng]);
@@ -305,12 +322,12 @@ const Home = () => {
       const payload = game.isOreng
         ? { currency: 'INR', lang: 'en' }
         : {
-            gameCode: game.gameCode,
-            externalPlayerId: playerId,
-            currency: 'INR',
-            locale: 'en',
-            returnUrl: '',
-          };
+          gameCode: game.gameCode,
+          externalPlayerId: playerId,
+          currency: 'INR',
+          locale: 'en',
+          returnUrl: '',
+        };
 
       const res = await axios.post(endpoint, payload, {
         withCredentials: true,
@@ -332,7 +349,7 @@ const Home = () => {
         try {
           sessionStorage.setItem(`${GAME_LAUNCH_URL_KEY_PREFIX}${key}`, launchUrl);
           sessionStorage.setItem(`${GAME_LAUNCH_NAME_KEY_PREFIX}${key}`, gameName);
-        } catch (_) {}
+        } catch (_) { }
         navigate(`/games/play/${codeForRoute}`, { state: { launchUrl, gameName } });
       } else {
         navigate('/games');
@@ -375,11 +392,10 @@ const Home = () => {
         <aside
           onMouseEnter={() => setSidebarOpen(true)}
           onMouseLeave={() => setSidebarOpen(false)}
-          className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-40 pt-[var(--app-header-height,56px)] flex-col justify-between transition-all duration-200 overflow-hidden ${
-            sidebarOpen
-              ? 'w-64 bg-gradient-to-r from-[#090b10]/85 via-[#090b10]/45 to-transparent'
-              : 'w-[72px] bg-transparent'
-          }`}
+          className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-40 pt-[var(--app-header-height,56px)] flex-col justify-between transition-all duration-200 overflow-hidden ${sidebarOpen
+            ? 'w-64 bg-gradient-to-r from-[#090b10]/85 via-[#090b10]/45 to-transparent'
+            : 'w-[72px] bg-transparent'
+            }`}
         >
           <div className="flex-1 overflow-y-auto overflow-x-hidden py-3 scrollbar-hidden">
             {/* Primary Items */}
@@ -391,15 +407,13 @@ const Home = () => {
                     key={item.id}
                     type="button"
                     onClick={() => handleAction(item)}
-                    className={`relative flex w-full rounded-lg transition ${
-                      sidebarOpen
-                        ? 'flex-row items-center justify-start gap-3.5 px-3 py-2.5 text-sm font-semibold'
-                        : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
-                    } ${
-                      isActive
+                    className={`relative flex w-full rounded-lg transition ${sidebarOpen
+                      ? 'flex-row items-center justify-start gap-3.5 px-3 py-2.5 text-sm font-semibold'
+                      : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
+                      } ${isActive
                         ? 'text-[#f59e0b]'
                         : 'text-slate-100 hover:bg-white/[0.06] hover:text-white'
-                    }`}
+                      }`}
                   >
                     {isActive && (
                       <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-[#f59e0b]" />
@@ -426,15 +440,13 @@ const Home = () => {
                       key={item.id}
                       type="button"
                       onClick={() => handleAction(item)}
-                      className={`flex w-full rounded-lg transition ${
-                        sidebarOpen
-                          ? 'flex-row items-center justify-between px-3 py-2.5 text-sm font-semibold'
-                          : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
-                      } ${
-                        isActive
+                      className={`flex w-full rounded-lg transition ${sidebarOpen
+                        ? 'flex-row items-center justify-between px-3 py-2.5 text-sm font-semibold'
+                        : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
+                        } ${isActive
                           ? 'text-[#f59e0b]'
                           : 'text-slate-100 hover:bg-white/[0.06] hover:text-white'
-                      }`}
+                        }`}
                     >
                       <span className={`flex min-w-0 ${sidebarOpen ? 'flex-row items-center gap-3.5' : 'flex-col items-center gap-1'}`}>
                         {item.icon}
@@ -456,11 +468,10 @@ const Home = () => {
                   key={item.id}
                   type="button"
                   onClick={() => handleAction(item)}
-                  className={`flex w-full rounded-lg text-slate-100 transition hover:bg-white/[0.06] hover:text-white ${
-                    sidebarOpen
-                      ? 'flex-row items-center justify-between px-3 py-2.5 text-sm font-semibold'
-                      : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
-                  }`}
+                  className={`flex w-full rounded-lg text-slate-100 transition hover:bg-white/[0.06] hover:text-white ${sidebarOpen
+                    ? 'flex-row items-center justify-between px-3 py-2.5 text-sm font-semibold'
+                    : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
+                    }`}
                 >
                   <span className={`flex min-w-0 ${sidebarOpen ? 'flex-row items-center gap-3.5' : 'flex-col items-center gap-1'}`}>
                     {item.icon}
@@ -479,11 +490,10 @@ const Home = () => {
             <button
               type="button"
               onClick={() => handleAction({ signOut: true })}
-              className={`flex w-full rounded-lg text-slate-100 transition hover:bg-rose-500/15 hover:text-rose-300 ${
-                sidebarOpen
-                  ? 'flex-row items-center justify-start gap-3.5 px-3 py-2.5 text-sm font-semibold'
-                  : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
-              }`}
+              className={`flex w-full rounded-lg text-slate-100 transition hover:bg-rose-500/15 hover:text-rose-300 ${sidebarOpen
+                ? 'flex-row items-center justify-start gap-3.5 px-3 py-2.5 text-sm font-semibold'
+                : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
+                }`}
             >
               <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
@@ -526,11 +536,10 @@ const Home = () => {
                       key={tab.id}
                       type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                        activeTab === tab.id
-                          ? 'bg-amber-500 text-slate-950 font-semibold'
-                          : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
-                      }`}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${activeTab === tab.id
+                        ? 'bg-amber-500 text-slate-950 font-semibold'
+                        : 'text-slate-400 hover:bg-white/[0.05] hover:text-white'
+                        }`}
                     >
                       {tab.label}
                     </button>
@@ -584,6 +593,46 @@ const Home = () => {
                 >
                   ›
                 </button>
+              </div>
+            </section>
+
+            {/* Lottery Section */}
+            <section aria-label="Lottery">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-base font-semibold tracking-tight text-white">
+                  Lottery
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => navigate('/lottery')}
+                  className="text-xs font-medium text-slate-400 transition hover:text-white"
+                >
+                  View all
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {LOTTERY_CARDS.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => navigate(card.path)}
+                    title={card.title}
+                    className="group relative aspect-[860/202] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#151a24] text-left transition duration-200 hover:border-white/25"
+                  >
+                    <img
+                      src={card.image}
+                      alt={card.title}
+                      onError={(e) => {
+                        if (card.fallback && e.currentTarget.src !== window.location.origin + card.fallback) {
+                          e.currentTarget.src = card.fallback;
+                        }
+                      }}
+                      className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+                      loading="lazy"
+                    />
+                  </button>
+                ))}
               </div>
             </section>
 
