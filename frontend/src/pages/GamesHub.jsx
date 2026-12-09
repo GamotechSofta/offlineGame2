@@ -202,7 +202,8 @@ const GamesHub = () => {
           type="button"
           onClick={() => launchGame(game)}
           disabled={isLaunching}
-          className={`relative block w-full overflow-hidden rounded-2xl text-left ${
+          title={title}
+          className={`relative block aspect-[16/10] w-full overflow-hidden rounded-2xl text-left ${
             isLaunching ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
           }`}
         >
@@ -210,25 +211,23 @@ const GamesHub = () => {
             <img
               src={game.image}
               alt={title}
-              className="h-24 w-full object-cover"
+              className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
               loading="lazy"
               onError={(e) => {
                 e.currentTarget.style.display = 'none';
               }}
             />
           ) : (
-            <div className={`flex h-24 items-center justify-center bg-gradient-to-br ${theme.accent} text-2xl font-bold text-white/95`}>
-              {getInitials(title)}
+            <div className={`flex h-full w-full flex-col items-center justify-center bg-gradient-to-br ${theme.accent} px-2 text-center text-white/95`}>
+              <span className="text-2xl font-bold">{getInitials(title)}</span>
+              <span className="mt-1 truncate text-xs font-semibold">{title}</span>
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black to-transparent px-2 py-2">
-            <div className="truncate text-sm font-semibold text-white">
-              {isLaunching ? 'Launching...' : title}
+          {isLaunching && (
+            <div className="absolute inset-0 flex items-center justify-center bg-black/60 text-xs font-bold uppercase tracking-wider text-amber-300 backdrop-blur-sm">
+              Launching...
             </div>
-            <div className="mt-0.5 truncate text-[10px] text-slate-300">
-              {game?.isOreng && game?.provider ? prettifyText(game.provider) : 'Tap to explore'}
-            </div>
-          </div>
+          )}
         </button>
       </div>
     );

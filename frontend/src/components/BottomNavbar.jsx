@@ -117,6 +117,8 @@ const BottomNavbar = () => {
     return location.pathname.startsWith(path);
   };
 
+  const isRoyalHome = location.pathname === '/';
+
   return (
     <nav
       className="fixed bottom-0 left-0 right-0 z-50 md:hidden [transform:translate3d(0,0,0)]"
@@ -126,10 +128,14 @@ const BottomNavbar = () => {
         WebkitTransform: 'translate3d(0,0,0)',
       }}
     >
-      {/* Backplate to prevent white background showing behind navbar */}
-      <div className="absolute inset-0 bg-white pointer-events-none" />
+      {/* Backplate */}
+      <div className={`absolute inset-0 pointer-events-none ${isRoyalHome ? 'bg-[#0d1017]' : 'bg-white'}`} />
       <div
-        className="relative bg-white rounded-3xl border-2 border-gray-300 shadow-lg flex items-end justify-around px-1 pt-1.5 min-h-[62px]"
+        className={`relative rounded-2xl shadow-lg flex items-end justify-around px-1 pt-1.5 min-h-[62px] ${
+          isRoyalHome
+            ? 'bg-[#151a24] border border-white/[0.08]'
+            : 'bg-white border-2 border-gray-300'
+        }`}
         style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
       >
         {navItems.map((item) => {
@@ -151,15 +157,22 @@ const BottomNavbar = () => {
               >
                 <div
                   className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 ${
-                    active
-                      ? 'bg-[#1B3150] ring-2 ring-[#1B3150]/40 ring-offset-2 ring-offset-white scale-105'
-                      : 'bg-gray-50 border-2 border-gray-300'
+                    isRoyalHome
+                      ? active
+                        ? 'bg-amber-500 text-slate-950 ring-2 ring-[#151a24] scale-105'
+                        : 'bg-[#1c2230] border border-white/10 text-slate-300'
+                      : active
+                        ? 'bg-[#1B3150] ring-2 ring-[#1B3150]/40 ring-offset-2 ring-offset-white scale-105'
+                        : 'bg-gray-50 border-2 border-gray-300'
                   }`}
                 >
-                  {/* Icon: gray when inactive, white when active (on navy bg) */}
                   <div
                     className={`transition-all duration-200 ${
-                      active ? 'brightness-0 invert' : 'brightness-0 opacity-40'
+                      isRoyalHome
+                        ? ''
+                        : active
+                          ? 'brightness-0 invert'
+                          : 'brightness-0 opacity-40'
                     }`}
                   >
                     {item.icon}
@@ -167,7 +180,13 @@ const BottomNavbar = () => {
                 </div>
                 <span
                   className={`text-[10px] sm:text-xs leading-tight text-center whitespace-normal max-w-[64px] font-bold mt-1 transition-colors duration-200 ${
-                    active ? 'text-[#1B3150]' : 'text-gray-600'
+                    isRoyalHome
+                      ? active
+                        ? 'text-amber-300'
+                        : 'text-slate-400'
+                      : active
+                        ? 'text-[#1B3150]'
+                        : 'text-gray-600'
                   }`}
                 >
                   {item.label}
@@ -188,23 +207,37 @@ const BottomNavbar = () => {
               }}
               className="relative flex flex-col items-center justify-center gap-0.5 px-2 py-2 rounded-xl min-w-[56px] active:scale-95 transition-all duration-150 touch-manipulation"
             >
-              {/* Icon: gray when inactive, navy when active */}
               <div
                 className={`transition-all duration-200 ${
-                  active ? 'scale-110 brightness-0 opacity-60' : 'scale-100 brightness-0 opacity-40'
+                  isRoyalHome
+                    ? active
+                      ? 'scale-110 text-amber-300'
+                      : 'scale-100 text-slate-400'
+                    : active
+                      ? 'scale-110 brightness-0 opacity-60'
+                      : 'scale-100 brightness-0 opacity-40'
                 }`}
               >
                 {item.icon}
               </div>
-              {/* Active indicator dot below icon */}
               <div className="h-1.5 w-full flex items-center justify-center">
                 {active && (
-                  <div className="w-1.5 h-1.5 rounded-full bg-[#1B3150] shadow-md mx-auto" />
+                  <div
+                    className={`w-1.5 h-1.5 rounded-full shadow-md mx-auto ${
+                      isRoyalHome ? 'bg-amber-400' : 'bg-[#1B3150]'
+                    }`}
+                  />
                 )}
               </div>
               <span
                 className={`text-[10px] sm:text-xs leading-tight text-center whitespace-normal max-w-[64px] font-bold transition-colors duration-200 ${
-                  active ? 'text-[#1B3150]' : 'text-gray-600'
+                  isRoyalHome
+                    ? active
+                      ? 'text-amber-300'
+                      : 'text-slate-400'
+                    : active
+                      ? 'text-[#1B3150]'
+                      : 'text-gray-600'
                 }`}
               >
                 {item.label}

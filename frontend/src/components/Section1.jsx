@@ -1,96 +1,111 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config/api';
 import { isPastClosingTime, isMarketOpenOnISTDay } from '../utils/marketTiming';
 import { useRefreshOnMarketReset } from '../hooks/useRefreshOnMarketReset';
 
-const getStatusText = (status, weeklyOff) => {
-  if (status === 'closed' && weeklyOff) return 'Closed (weekly off)';
-  if (status === 'closed') return 'Closed for today';
-  if (status === 'running') return 'Close is Running';
-  return 'Market is Open';
+const getStatusBadge = (status, weeklyOff) => {
+  if (status === 'closed' && weeklyOff) {
+    return {
+      text: 'WEEKLY OFF',
+      cls: 'bg-red-500/15 text-red-400 border-t border-red-500/20',
+      dot: 'bg-red-400',
+    };
+  }
+  if (status === 'closed') {
+    return {
+      text: 'RUNNING FOR TOMORROW',
+      cls: 'bg-red-500/15 text-red-400 border-t border-red-500/20',
+      dot: 'bg-red-400',
+    };
+  }
+  if (status === 'running') {
+    return {
+      text: 'RUNNING FOR CLOSE',
+      cls: 'bg-amber-500/15 text-amber-300 border-t border-amber-500/20',
+      dot: 'bg-amber-400',
+    };
+  }
+  return {
+    text: 'MARKET IS OPEN',
+    cls: 'bg-emerald-500/15 text-emerald-400 border-t border-emerald-500/20',
+    dot: 'bg-emerald-400',
+  };
 };
 
-const TimeSlot = ({ label, value }) => (
-  <div className="space-y-0.5">
-    <p className="text-[10px] sm:text-xs font-medium text-gray-500 leading-tight">{label}</p>
-    <p className="text-xs sm:text-sm font-semibold leading-tight">{value || '-'}</p>
-  </div>
-);
+const getTimePeriod = (startingTime) => {
+  if (!startingTime) return 'day';
+  const [hStr] = String(startingTime).split(':');
+  const hour = parseInt(hStr, 10);
+  if (!Number.isFinite(hour)) return 'day';
+  if (hour < 12) return 'morning';
+  if (hour < 17) return 'day';
+  return 'night';
+};
 
 const MarketCard = ({ market, onOpen }) => {
   const isClickable = market.status === 'open' || market.status === 'running';
-  const statusText = getStatusText(market.status, market.weeklyOff);
+  const badge = getStatusBadge(market.status, market.weeklyOff);
 
   return (
     <article
       onClick={() => isClickable && onOpen(market)}
-      className={`bg-white rounded-lg overflow-hidden transform transition-transform duration-200 shadow hover:shadow-lg ${
+      className={`group relative flex flex-col justify-between overflow-hidden rounded-xl transition-colors duration-150 ${
         isClickable
-          ? 'cursor-pointer hover:scale-[1.01] border border-gray-200 hover:border-[#1B3150]/50'
-          : 'cursor-not-allowed border border-gray-200'
+          ? 'cursor-pointer bg-[#151a24] border border-white/[0.08] hover:border-white/20'
+          : 'cursor-not-allowed bg-[#11151e] border border-white/[0.05] opacity-80'
       }`}
     >
-      <div className="p-2 sm:p-2.5 flex flex-col gap-2">
-        <header className="flex items-start justify-between gap-2">
-          <h3 className="text-gray-900 text-sm sm:text-base font-bold truncate flex-1 min-w-0 leading-tight">
-            {market.gameName}
-          </h3>
-          <span className={`text-[10px] sm:text-xs font-medium shrink-0 leading-tight px-1.5 py-0.5 ${market.status === 'closed' ? 'text-red-500' : 'text-green-600'}`}>
-            {statusText}
-          </span>
-        </header>
+      <div className="px-3.5 pt-3.5 pb-3 text-center">
+        <h3 className="truncate text-xs sm:text-[13px] font-bold uppercase tracking-wide text-white">
+          {market.gameName}
+        </h3>
 
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0 flex-1 space-y-1">
-            <p className="text-green-600 text-base sm:text-lg md:text-xl font-bold leading-tight">
-              {market.result}
-            </p>
-            <footer className="flex gap-3 text-gray-600">
-              <TimeSlot label="Open Bids" value={market.startingTimeFormatted} />
-              <TimeSlot label="Close Bids" value={market.closingTimeFormatted} />
-            </footer>
+        <div className="mt-2 tabular-nums text-base sm:text-lg font-bold tracking-[0.14em] text-amber-400">
+          {market.result}
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[10px] text-slate-300">
+          <div className="text-left leading-tight">
+            <div className="tabular-nums font-semibold text-white">{market.startingTimeFormatted || '-'}</div>
+            <div className="text-[9px] uppercase tracking-wider text-slate-500">Open</div>
           </div>
-          <div className="flex items-center justify-center shrink-0 ml-auto self-center">
-            {market.status === 'closed' ? (
-              <div className="size-11 rounded-full bg-red-500 flex items-center justify-center text-white">
-                <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpen(market);
-                }}
-                className="size-11 rounded-full bg-green-500 flex items-center justify-center text-white hover:bg-green-600 active:scale-95"
-                aria-label="Play"
-              >
-                <svg className="w-4 h-4 sm:w-5 sm:h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M8 5v14l11-7z" />
-                </svg>
-              </button>
-            )}
+
+          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-amber-400">
+            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="9" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+            </svg>
+          </div>
+
+          <div className="text-right leading-tight">
+            <div className="tabular-nums font-semibold text-white">{market.closingTimeFormatted || '-'}</div>
+            <div className="text-[9px] uppercase tracking-wider text-slate-500">Close</div>
           </div>
         </div>
+      </div>
+
+      <div className={`flex items-center justify-center gap-1.5 px-2 py-1.5 text-[10px] font-bold tracking-wider uppercase ${badge.cls}`}>
+        <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
+        <span>{badge.text}</span>
       </div>
     </article>
   );
 };
 
-const Section1 = () => {
+const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false }) => {
   const navigate = useNavigate();
   const [markets, setMarkets] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState('all');
+  const [showAllPopular, setShowAllPopular] = useState(false);
   const [, setTick] = useState(0);
+
   useEffect(() => {
     const id = setInterval(() => setTick((t) => t + 1), 60000);
     return () => clearInterval(id);
   }, []);
 
-  // Convert 24-hour time to 12-hour format
   const formatTime = (time24) => {
     if (!time24) return '';
     const [hours, minutes] = time24.split(':');
@@ -100,8 +115,6 @@ const Section1 = () => {
     return `${hour12}:${minutes} ${ampm}`;
   };
 
-  // Status: result format OR automatic close when closing time is reached
-  // ***-**-*** → Open (green) | 156-2*-*** → Running (green) | 987-45-456 or past closing time → Closed (red)
   const getMarketStatus = (market) => {
     if (!isMarketOpenOnISTDay(market)) {
       return { status: 'closed', timer: null, weeklyOff: true };
@@ -121,7 +134,6 @@ const Section1 = () => {
     return { status: 'open', timer: null, weeklyOff: false };
   };
 
-  // Fetch markets from API
   const fetchMarkets = async () => {
     try {
       setLoading(true);
@@ -151,6 +163,7 @@ const Section1 = () => {
             openDays: market.openDays,
             startingTimeFormatted: openingTimeFormatted,
             closingTimeFormatted: closingTimeFormatted,
+            period: getTimePeriod(market.startingTime),
           };
         });
         setMarkets(transformedMarkets);
@@ -174,55 +187,141 @@ const Section1 = () => {
     navigate('/bidoptions', { state: { market } });
   };
 
+  const filteredMarkets = useMemo(() => {
+    const q = String(searchQuery || '').trim().toLowerCase();
+    return markets.filter((m) => {
+      if (q && !String(m.gameName || '').toLowerCase().includes(q)) {
+        return false;
+      }
+      if (filter === 'open') return m.status === 'open' || m.status === 'running';
+      if (filter === 'close') return m.status === 'closed';
+      if (filter === 'morning' || filter === 'day' || filter === 'night') {
+        return m.period === filter;
+      }
+      return true;
+    });
+  }, [markets, searchQuery, filter]);
+
+  const popularMarkets = useMemo(() => {
+    const openFirst = [...filteredMarkets].sort((a, b) => {
+      const score = (s) => (s === 'open' ? 0 : s === 'running' ? 1 : 2);
+      return score(a.status) - score(b.status);
+    });
+    return showAllPopular ? openFirst : openFirst.slice(0, 5);
+  }, [filteredMarkets, showAllPopular]);
+
+  const filterButtons = [
+    { id: 'all', label: 'All' },
+    { id: 'open', label: 'Open' },
+    { id: 'close', label: 'Closed' },
+    { id: 'morning', label: 'Morning' },
+    { id: 'day', label: 'Day' },
+    { id: 'night', label: 'Night' },
+  ];
+
   return (
-    <section className="w-full bg-gray-200 min-[375px]:pt-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] sm:pt-6 md:pt-2 sm:pb-10 px-2 min-[375px]:px-3 sm:px-4 md:pb-8 max-w-full overflow-x-hidden">
-      {/* ═══ Desktop: MARKETS header ── */}
-      <div className="hidden md:flex items-center gap-4 mt-1 mb-4 w-full max-w-7xl mx-auto px-4">
-        {/* ── Left navy line ── */}
-        <div className="flex-1 h-[1px] bg-gradient-to-r from-gray-300 via-[#1B3150] to-[#1B3150] min-w-[20px]" />
-
-        {/* ── MARKETS center ── */}
-        <div className="flex items-center gap-2 shrink-0">
-          <svg className="w-2.5 h-2.5 text-[#1B3150]" viewBox="0 0 12 12" fill="currentColor"><path d="M6 0l1.8 4.2L12 6l-4.2 1.8L6 12l-1.8-4.2L0 6l4.2-1.8z"/></svg>
-          <h2 className="text-gray-800 text-lg font-bold tracking-[0.15em] uppercase">Markets</h2>
-          <svg className="w-2.5 h-2.5 text-[#1B3150]" viewBox="0 0 12 12" fill="currentColor"><path d="M6 0l1.8 4.2L12 6l-4.2 1.8L6 12l-1.8-4.2L0 6l4.2-1.8z"/></svg>
-        </div>
-
-        {/* ── Right navy line ── */}
-        <div className="flex-1 h-[1px] bg-gradient-to-l from-gray-300 via-[#1B3150] to-[#1B3150] min-w-[20px]" />
-
-      </div>
-
-      {/* ═══ Mobile: MARKETS Header - + MARKETS + with lines ═══ */}
-      <div className="flex md:hidden items-center justify-center gap-2 min-[375px]:gap-3 mb-4 min-[375px]:mb-6 sm:mb-8 w-full max-w-7xl mx-auto px-2">
-        <div className="flex-1 h-[1px] bg-gray-400 min-w-[20px] shrink-0 shadow-sm" />
-        <div className="flex items-center gap-1.5 shrink-0">
-          <span className="text-[#1B3150] font-bold text-sm min-[375px]:text-base sm:text-lg">+</span>
-          <h2 className="text-[#1B3150] font-bold text-sm min-[375px]:text-base sm:text-lg tracking-wider uppercase">MARKETS</h2>
-          <span className="text-[#1B3150] font-bold text-sm min-[375px]:text-base sm:text-lg">+</span>
-        </div>
-        <div className="flex-1 h-[1px] bg-gray-400 min-w-[20px] shrink-0 shadow-sm" />
-      </div>
-      {/* Market Cards Grid */}
-      {loading ? (
-        <div className="text-center py-12">
-          <p className="text-gray-600">Loading markets...</p>
-        </div>
-      ) : markets.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-gray-600">No markets available</p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-2 min-[375px]:gap-3 sm:gap-4 px-1 min-[375px]:px-2 sm:px-3">
-          {markets.map((market) => (
-            <MarketCard
-              key={market.id}
-              market={market}
-              onOpen={openMarket}
+    <section id="all-markets" className="w-full space-y-6">
+      {/* Search + Filter Toolbar */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        {!hideSearchInput && (
+          <div className="relative flex-1 max-w-sm">
+            <svg
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              viewBox="0 0 24 24"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+            </svg>
+            <input
+              id="hub-search-input"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => onSearchChange?.(e.target.value)}
+              placeholder="Search markets or games..."
+              className="w-full rounded-lg border border-white/[0.08] bg-[#151a24] py-2 pl-9 pr-3 text-xs sm:text-sm text-white placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
             />
-          ))}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {filterButtons.map((btn) => {
+            const active = filter === btn.id;
+            return (
+              <button
+                key={btn.id}
+                type="button"
+                onClick={() => setFilter(btn.id)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  active
+                    ? 'bg-amber-500 text-slate-950 font-semibold'
+                    : 'bg-[#151a24] text-slate-400 border border-white/[0.07] hover:text-white'
+                }`}
+              >
+                {btn.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Popular Markets */}
+      {!loading && popularMarkets.length > 0 && (
+        <div>
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-base font-semibold tracking-tight text-white">
+              Popular Markets
+            </h2>
+            <button
+              type="button"
+              onClick={() => setShowAllPopular((v) => !v)}
+              className="text-xs font-medium text-slate-400 transition hover:text-white"
+            >
+              {showAllPopular ? 'Show less' : 'View all'}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {popularMarkets.map((market) => (
+              <MarketCard key={`pop-${market.id}`} market={market} onOpen={openMarket} />
+            ))}
+          </div>
         </div>
       )}
+
+      {/* All Markets */}
+      <div>
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-semibold tracking-tight text-white">
+            All Markets
+          </h2>
+          <span className="text-xs tabular-nums text-slate-500">
+            {filteredMarkets.length} total
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {[...Array(5)].map((_, idx) => (
+              <div
+                key={`mkt-skeleton-${idx}`}
+                className="h-28 animate-pulse rounded-xl border border-white/[0.06] bg-[#151a24]"
+              />
+            ))}
+          </div>
+        ) : filteredMarkets.length === 0 ? (
+          <div className="rounded-xl border border-white/[0.06] bg-[#151a24] py-10 text-center text-sm text-slate-400">
+            No markets match your filter.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {filteredMarkets.map((market) => (
+              <MarketCard key={market.id} market={market} onOpen={openMarket} />
+            ))}
+          </div>
+        )}
+      </div>
     </section>
   );
 };
