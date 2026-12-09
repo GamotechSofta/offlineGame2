@@ -504,7 +504,7 @@ const Home = () => {
               aria-label="Open Casino Games"
             >
               <img
-                src="/images/hero-banner-4k.jpg"
+                src="/images/hero-banner-4k.png"
                 alt="Casino & Satta Matka"
                 className="block w-full h-[190px] sm:h-[260px] md:h-[320px] lg:h-[340px] xl:h-[390px] object-cover object-top"
               />
