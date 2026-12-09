@@ -28,6 +28,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import bankDetailRoutes from './routes/bankDetail/bankDetailRoutes.js';
 import gamesRouter from './routes/games/gamesRoutes.js';
+import orengRouter from './routes/oreng/orengRoutes.js';
 import quizRoutes from './routes/quiz/quizRoutes.js';
 import { startQuizSlotPickScheduler } from './services/slotScheduler.js';
 import { initQuizSocket } from './socket/socketHub.js';
@@ -132,6 +133,7 @@ app.use('/api/v1/rates', rateRoutes);
 app.use('/api/v1/daily-commission', dailyCommissionRoutes);
 app.use('/api/v1/commission', commissionRoutes);
 app.use('/api/v1/games', gamesRouter);
+app.use('/api/v1/oreng', orengRouter);
 
 app.use('/api/v1/bank-details', bankDetailRoutes);
 app.use('/api/v1/quiz', quizRoutes);

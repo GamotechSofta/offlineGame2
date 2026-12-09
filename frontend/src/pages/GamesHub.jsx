@@ -36,16 +36,39 @@ const GamesHub = () => {
   const [launchingCode, setLaunchingCode] = useState('');
 
   const getAllGames = async () => {
-    try {
-      const response = await axios.get(`${API_BASE_URL}/games`, { withCredentials: true });
-      return Array.isArray(response?.data?.data) ? response.data.data : [];
-    } catch (error) {
+    const [coreResult, orengResult] = await Promise.allSettled([
+      axios.get(`${API_BASE_URL}/games`, { withCredentials: true }),
+      axios.get(`${API_BASE_URL}/oreng/games`, { withCredentials: true }),
+    ]);
+
+    const coreGames =
+      coreResult.status === 'fulfilled' && Array.isArray(coreResult.value?.data?.data)
+        ? coreResult.value.data.data
+        : [];
+
+    const orengGames =
+      orengResult.status === 'fulfilled' && Array.isArray(orengResult.value?.data?.data)
+        ? orengResult.value.data.data.map((g) => ({
+            _id: `oreng-${g.id}`,
+            name: g.name,
+            gameCode: `ORENG_${g.id}`,
+            gid: g.id,
+            image: g.media || '',
+            provider: g.provider || 'oreng',
+            isOreng: true,
+          }))
+        : [];
+
+    if (coreResult.status === 'rejected' && orengResult.status === 'rejected') {
+      const err = coreResult.reason;
       const message =
-        error?.response?.data?.message ||
-        error?.message ||
+        err?.response?.data?.message ||
+        err?.message ||
         'Failed to load games';
       throw new Error(message);
     }
+
+    return [...coreGames, ...orengGames];
   };
 
   const loadGames = async () => {
@@ -88,16 +111,25 @@ const GamesHub = () => {
       setError('');
       setLaunchingCode(gameCode);
 
-      const payload = {
-        gameCode,
-        externalPlayerId,
-        currency: 'INR',
-        locale: 'en',
-        returnUrl: '',
-      };
+      const endpoint = game?.isOreng
+        ? `${API_BASE_URL}/oreng/launch/${encodeURIComponent(game.gid)}`
+        : `${API_BASE_URL}/games/launch/${encodeURIComponent(gameCode)}`;
+
+      const payload = game?.isOreng
+        ? {
+            currency: 'INR',
+            lang: 'en',
+          }
+        : {
+            gameCode,
+            externalPlayerId,
+            currency: 'INR',
+            locale: 'en',
+            returnUrl: '',
+          };
 
       const response = await axios.post(
-        `${API_BASE_URL}/games/launch/${encodeURIComponent(gameCode)}`,
+        endpoint,
         payload,
         {
           withCredentials: true,
