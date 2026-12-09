@@ -377,7 +377,7 @@ const Home = () => {
           onMouseLeave={() => setSidebarOpen(false)}
           className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-40 pt-[var(--app-header-height,56px)] flex-col justify-between transition-all duration-200 overflow-hidden ${
             sidebarOpen
-              ? 'w-64 border-r border-white/10 bg-gradient-to-r from-[#090b10]/75 via-[#090b10]/45 to-[#090b10]/15 backdrop-blur-[2px]'
+              ? 'w-64 bg-gradient-to-r from-[#090b10]/85 via-[#090b10]/45 to-transparent'
               : 'w-[72px] bg-transparent'
           }`}
         >
