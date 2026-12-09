@@ -360,7 +360,7 @@ const Home = () => {
 
   const recommendedGames = useMemo(() => {
     const source = liveGames.length > 0 ? liveGames : RECOMMENDED_GAMES_FALLBACK;
-    return filterGameList(source).slice(0, 5);
+    return filterGameList(source).slice(0, 6);
   }, [liveGames, activeTab, searchQuery]);
 
   const topGames = useMemo(() => {
@@ -506,16 +506,16 @@ const Home = () => {
               <img
                 src="/images/hero-banner-4k.jpg"
                 alt="Casino & Satta Matka"
-                className="block w-full h-[210px] sm:h-[300px] md:h-[380px] lg:h-[460px] object-cover object-top"
+                className="block w-full h-[190px] sm:h-[260px] md:h-[320px] lg:h-[340px] xl:h-[390px] object-cover object-top"
               />
             </button>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0d1017] to-transparent" />
           </section>
 
-          <div className="space-y-8 px-4 sm:px-6 md:px-8 lg:pl-20 lg:pr-8 pt-2">
+          <div className="relative z-10 -mt-4 space-y-6 px-4 sm:px-6 md:px-8 lg:pl-20 lg:pr-8">
             {/* Recommended Games */}
             <section id="recommended-games-section" aria-label="Recommended Games" className="relative">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-semibold tracking-tight text-white">
                   Recommended
                 </h2>
@@ -541,7 +541,7 @@ const Home = () => {
               <div className="relative">
                 <div
                   ref={recRowRef}
-                  className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+                  className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"
                 >
                   {recommendedGames.map((game, idx) => {
                     const key = game.gameCode || game.name;
