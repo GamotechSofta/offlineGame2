@@ -360,7 +360,7 @@ const Home = () => {
 
   const recommendedGames = useMemo(() => {
     const source = liveGames.length > 0 ? liveGames : RECOMMENDED_GAMES_FALLBACK;
-    return filterGameList(source).slice(0, 4);
+    return filterGameList(source).slice(0, 5);
   }, [liveGames, activeTab, searchQuery]);
 
   const topGames = useMemo(() => {
@@ -541,7 +541,7 @@ const Home = () => {
               <div className="relative">
                 <div
                   ref={recRowRef}
-                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+                  className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
                 >
                   {recommendedGames.map((game, idx) => {
                     const key = game.gameCode || game.name;
@@ -606,7 +606,7 @@ const Home = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
                 {topGames.map((game, idx) => {
                   const key = game.gameCode || game.name;
                   const isLaunching = launchingKey && launchingKey === key;

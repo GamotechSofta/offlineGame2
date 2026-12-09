@@ -52,27 +52,27 @@ const MarketCard = ({ market, onOpen }) => {
           : 'cursor-not-allowed'
       }`}
     >
-      <div className="px-3.5 pt-3.5 pb-3 text-center">
-        <h3 className="truncate text-sm sm:text-[15px] font-extrabold uppercase tracking-wide text-white">
+      <div className="px-3 pt-2.5 pb-2.5 text-center">
+        <h3 className="truncate text-xs sm:text-[13px] font-extrabold uppercase tracking-wide text-white">
           {market.gameName}
         </h3>
 
-        <div className="mt-1.5 tabular-nums text-sm sm:text-base font-extrabold tracking-[0.18em] text-[#e5484d]">
+        <div className="mt-1 tabular-nums text-xs sm:text-sm font-extrabold tracking-[0.16em] text-[#e5484d]">
           {market.result}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#363d49] px-4 py-2 text-xs sm:text-sm">
+        <div className="mt-2 flex items-center justify-between gap-1.5 rounded-xl bg-[#363d49] px-3 py-1.5 text-[11px] sm:text-xs">
           <div className="text-center leading-tight">
             <div className="tabular-nums font-bold text-white">
               {market.startingTimeFormatted || '-'}
             </div>
-            <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+            <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-300">
               OPEN
             </div>
           </div>
 
           <div className="flex shrink-0 items-center justify-center text-slate-300">
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
               <circle cx="12" cy="13" r="8" />
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4l2.5 1.5M9.5 3h5M12 3v2" />
             </svg>
@@ -82,14 +82,14 @@ const MarketCard = ({ market, onOpen }) => {
             <div className="tabular-nums font-bold text-white">
               {market.closingTimeFormatted || '-'}
             </div>
-            <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+            <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-300">
               CLOSE
             </div>
           </div>
         </div>
       </div>
 
-      <div className={`px-3 py-2 text-center text-[11px] font-extrabold uppercase tracking-wider ${badge.cls}`}>
+      <div className={`px-2.5 py-1.5 text-center text-[10px] font-extrabold uppercase tracking-wider ${badge.cls}`}>
         {badge.text}
       </div>
     </article>
@@ -211,7 +211,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
       const score = (s) => (s === 'open' ? 0 : s === 'running' ? 1 : 2);
       return score(a.status) - score(b.status);
     });
-    return showAllPopular ? openFirst : openFirst.slice(0, 4);
+    return showAllPopular ? openFirst : openFirst.slice(0, 5);
   }, [filteredMarkets, showAllPopular]);
 
   const visibleAllMarkets = useMemo(() => {
@@ -296,7 +296,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
               {showAllPopular ? 'Show less' : 'View All →'}
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {popularMarkets.map((market) => (
               <MarketCard
                 key={`pop-${market.id}`}
@@ -333,20 +333,20 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[...Array(4)].map((_, idx) => (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            {[...Array(5)].map((_, idx) => (
               <div
                 key={`mkt-skeleton-${idx}`}
-                className="h-36 animate-pulse rounded-lg border border-amber-400/30 bg-[#0c1424]"
+                className="h-28 animate-pulse rounded-2xl border border-[#5a542c] bg-[#121923]"
               />
             ))}
           </div>
         ) : visibleAllMarkets.length === 0 ? (
-          <div className="rounded-lg border border-amber-400/30 bg-[#0c1424] py-10 text-center text-sm text-slate-400">
+          <div className="rounded-2xl border border-[#5a542c] bg-[#121923] py-10 text-center text-sm text-slate-400">
             No markets match your filter.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {visibleAllMarkets.map((market) => (
               <MarketCard
                 key={market.id}
