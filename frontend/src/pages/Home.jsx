@@ -392,7 +392,7 @@ const Home = () => {
         <aside
           onMouseEnter={() => setSidebarOpen(true)}
           onMouseLeave={() => setSidebarOpen(false)}
-          className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-40 pt-[var(--app-header-height,56px)] flex-col justify-between transition-all duration-200 overflow-hidden ${sidebarOpen
+          className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-40 pt-[var(--app-header-height,56px)] flex-col justify-between transition-[width,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden ${sidebarOpen
             ? 'w-64 bg-gradient-to-r from-[#090b10]/85 via-[#090b10]/45 to-transparent'
             : 'w-[72px] bg-transparent'
             }`}
@@ -506,17 +506,17 @@ const Home = () => {
         {/* Main Content (Hero spans full width behind Header & Sidebar) */}
         <main className="min-w-0 w-full pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-12">
           {/* Hero Banner */}
-          <section className="relative w-full overflow-hidden bg-[#0d1017]">
+          <section className="relative w-full overflow-hidden bg-[#0d1017] home-enter">
             <button
               type="button"
               onClick={() => navigate('/games')}
-              className="block w-full cursor-pointer text-left"
+              className="group block w-full cursor-pointer text-left"
               aria-label="Open Casino Games"
             >
               <img
                 src="/images/hero-banner-4k.png"
                 alt="Casino & Satta Matka"
-                className="block w-full h-[190px] sm:h-[260px] md:h-[320px] lg:h-[340px] xl:h-[390px] object-cover object-top"
+                className="block w-full h-[190px] sm:h-[260px] md:h-[320px] lg:h-[340px] xl:h-[390px] object-cover object-top transition-transform duration-700 ease-out group-hover:scale-[1.015]"
               />
             </button>
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0d1017] to-transparent" />
@@ -524,7 +524,7 @@ const Home = () => {
 
           <div className="relative z-10 -mt-4 space-y-6 px-4 sm:px-6 md:px-8 lg:pl-20 lg:pr-8">
             {/* Recommended Games */}
-            <section id="recommended-games-section" aria-label="Recommended Games" className="relative">
+            <section id="recommended-games-section" aria-label="Recommended Games" className="relative home-enter home-enter-delay-1">
               <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-semibold tracking-tight text-white">
                   Recommended
@@ -561,13 +561,13 @@ const Home = () => {
                         type="button"
                         onClick={() => handleGameClick(game)}
                         title={game.name}
-                        className="group relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#151a24] text-left transition duration-200 hover:border-white/25"
+                        className="group relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#151a24] text-left transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_12px_28px_rgba(0,0,0,0.45)] active:scale-[0.98]"
                       >
                         {game.image ? (
                           <img
                             src={game.image}
                             alt={game.name}
-                            className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+                            className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
                             loading="lazy"
                           />
                         ) : (
@@ -597,7 +597,7 @@ const Home = () => {
             </section>
 
             {/* Lottery Section */}
-            <section aria-label="Lottery">
+            <section aria-label="Lottery" className="home-enter home-enter-delay-2">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-semibold tracking-tight text-white">
                   Lottery
@@ -605,7 +605,7 @@ const Home = () => {
                 <button
                   type="button"
                   onClick={() => navigate('/lottery')}
-                  className="text-xs font-medium text-slate-400 transition hover:text-white"
+                  className="text-xs font-medium text-slate-400 transition-colors duration-200 hover:text-white"
                 >
                   View all
                 </button>
@@ -618,7 +618,7 @@ const Home = () => {
                     type="button"
                     onClick={() => navigate(card.path)}
                     title={card.title}
-                    className="group relative aspect-[860/202] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#151a24] text-left transition duration-200 hover:border-white/25"
+                    className="group relative aspect-[860/202] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#151a24] text-left transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-amber-400/50 hover:shadow-[0_14px_30px_rgba(0,0,0,0.45)] active:scale-[0.99]"
                   >
                     <img
                       src={card.image}
@@ -628,7 +628,7 @@ const Home = () => {
                           e.currentTarget.src = card.fallback;
                         }
                       }}
-                      className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+                      className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                       loading="lazy"
                     />
                   </button>
@@ -640,7 +640,7 @@ const Home = () => {
             <Section1 searchQuery={searchQuery} onSearchChange={setSearchQuery} />
 
             {/* Casino & Featured Games Grid */}
-            <section aria-label="Casino Games">
+            <section aria-label="Casino Games" className="home-enter home-enter-delay-3">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-semibold tracking-tight text-white">
                   Casino Games
@@ -665,13 +665,13 @@ const Home = () => {
                       type="button"
                       onClick={() => handleGameClick(game)}
                       title={game.name}
-                      className="group relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#151a24] text-left transition duration-200 hover:border-white/25"
+                      className="group relative aspect-[16/10] w-full overflow-hidden rounded-xl border border-white/[0.08] bg-[#151a24] text-left transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1 hover:border-white/30 hover:shadow-[0_12px_28px_rgba(0,0,0,0.45)] active:scale-[0.98]"
                     >
                       {game.image ? (
                         <img
                           src={game.image}
                           alt={game.name}
-                          className="h-full w-full object-cover object-center transition duration-300 group-hover:scale-[1.03]"
+                          className="h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-105"
                           loading="lazy"
                         />
                       ) : (

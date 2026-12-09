@@ -46,9 +46,9 @@ const MarketCard = ({ market, onOpen }) => {
   return (
     <article
       onClick={() => isClickable && onOpen(market)}
-      className={`group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#5a542c] bg-[#121923] transition-transform duration-150 ${
+      className={`group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#5a542c] bg-[#121923] transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         isClickable
-          ? 'cursor-pointer hover:-translate-y-0.5 hover:border-amber-400/75'
+          ? 'cursor-pointer hover:-translate-y-1 hover:border-amber-400/80 hover:shadow-[0_12px_28px_rgba(0,0,0,0.45)] active:scale-[0.98]'
           : 'cursor-not-allowed'
       }`}
     >
@@ -228,7 +228,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
   ];
 
   return (
-    <section id="all-markets" className="w-full space-y-5">
+    <section id="all-markets" className="w-full space-y-5 home-enter home-enter-delay-2">
       {/* Search + Filter Bar */}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         {!hideSearchInput && (
@@ -262,7 +262,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
                 key={btn.id}
                 type="button"
                 onClick={() => setFilter(btn.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-all duration-200 active:scale-95 ${
                   active
                     ? 'bg-amber-400 text-slate-950'
                     : 'border border-white/10 bg-[#0e1525] text-slate-300 hover:border-amber-400/40'
