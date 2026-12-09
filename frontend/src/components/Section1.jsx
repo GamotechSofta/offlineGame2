@@ -8,28 +8,24 @@ const getStatusBadge = (status, weeklyOff) => {
   if (status === 'closed' && weeklyOff) {
     return {
       text: 'WEEKLY OFF',
-      cls: 'bg-red-500/15 text-red-400 border-t border-red-500/20',
-      dot: 'bg-red-400',
+      cls: 'bg-[#b91c1c] text-white',
     };
   }
   if (status === 'closed') {
     return {
       text: 'RUNNING FOR TOMORROW',
-      cls: 'bg-red-500/15 text-red-400 border-t border-red-500/20',
-      dot: 'bg-red-400',
+      cls: 'bg-[#cc2424] text-white',
     };
   }
   if (status === 'running') {
     return {
       text: 'RUNNING FOR CLOSE',
-      cls: 'bg-amber-500/15 text-amber-300 border-t border-amber-500/20',
-      dot: 'bg-amber-400',
+      cls: 'bg-[#d96200] text-white',
     };
   }
   return {
     text: 'MARKET IS OPEN',
-    cls: 'bg-emerald-500/15 text-emerald-400 border-t border-emerald-500/20',
-    dot: 'bg-emerald-400',
+    cls: 'bg-[#098743] text-white',
   };
 };
 
@@ -50,44 +46,51 @@ const MarketCard = ({ market, onOpen }) => {
   return (
     <article
       onClick={() => isClickable && onOpen(market)}
-      className={`group relative flex flex-col justify-between overflow-hidden rounded-xl transition-colors duration-150 ${
+      className={`group flex flex-col justify-between overflow-hidden rounded-2xl border border-[#5a542c] bg-[#121923] transition-transform duration-150 ${
         isClickable
-          ? 'cursor-pointer bg-[#151a24] border border-white/[0.08] hover:border-white/20'
-          : 'cursor-not-allowed bg-[#11151e] border border-white/[0.05] opacity-80'
+          ? 'cursor-pointer hover:-translate-y-0.5 hover:border-amber-400/75'
+          : 'cursor-not-allowed'
       }`}
     >
       <div className="px-3.5 pt-3.5 pb-3 text-center">
-        <h3 className="truncate text-xs sm:text-[13px] font-bold uppercase tracking-wide text-white">
+        <h3 className="truncate text-sm sm:text-[15px] font-extrabold uppercase tracking-wide text-white">
           {market.gameName}
         </h3>
 
-        <div className="mt-2 tabular-nums text-base sm:text-lg font-bold tracking-[0.14em] text-amber-400">
+        <div className="mt-1.5 tabular-nums text-sm sm:text-base font-extrabold tracking-[0.18em] text-[#e5484d]">
           {market.result}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between gap-1.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-2.5 py-1.5 text-[10px] text-slate-300">
-          <div className="text-left leading-tight">
-            <div className="tabular-nums font-semibold text-white">{market.startingTimeFormatted || '-'}</div>
-            <div className="text-[9px] uppercase tracking-wider text-slate-500">Open</div>
+        <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-[#363d49] px-4 py-2 text-xs sm:text-sm">
+          <div className="text-center leading-tight">
+            <div className="tabular-nums font-bold text-white">
+              {market.startingTimeFormatted || '-'}
+            </div>
+            <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+              OPEN
+            </div>
           </div>
 
-          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-amber-400">
-            <svg className="h-3 w-3" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <circle cx="12" cy="12" r="9" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M12 7v5l3 2" />
+          <div className="flex shrink-0 items-center justify-center text-slate-300">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+              <circle cx="12" cy="13" r="8" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4l2.5 1.5M9.5 3h5M12 3v2" />
             </svg>
           </div>
 
-          <div className="text-right leading-tight">
-            <div className="tabular-nums font-semibold text-white">{market.closingTimeFormatted || '-'}</div>
-            <div className="text-[9px] uppercase tracking-wider text-slate-500">Close</div>
+          <div className="text-center leading-tight">
+            <div className="tabular-nums font-bold text-white">
+              {market.closingTimeFormatted || '-'}
+            </div>
+            <div className="mt-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-300">
+              CLOSE
+            </div>
           </div>
         </div>
       </div>
 
-      <div className={`flex items-center justify-center gap-1.5 px-2 py-1.5 text-[10px] font-bold tracking-wider uppercase ${badge.cls}`}>
-        <span className={`h-1.5 w-1.5 rounded-full ${badge.dot}`} />
-        <span>{badge.text}</span>
+      <div className={`px-3 py-2 text-center text-[11px] font-extrabold uppercase tracking-wider ${badge.cls}`}>
+        {badge.text}
       </div>
     </article>
   );
@@ -99,6 +102,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [showAllPopular, setShowAllPopular] = useState(false);
+  const [showAllMarkets, setShowAllMarkets] = useState(true);
   const [, setTick] = useState(0);
 
   useEffect(() => {
@@ -207,26 +211,30 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
       const score = (s) => (s === 'open' ? 0 : s === 'running' ? 1 : 2);
       return score(a.status) - score(b.status);
     });
-    return showAllPopular ? openFirst : openFirst.slice(0, 5);
+    return showAllPopular ? openFirst : openFirst.slice(0, 4);
   }, [filteredMarkets, showAllPopular]);
+
+  const visibleAllMarkets = useMemo(() => {
+    return showAllMarkets ? filteredMarkets : filteredMarkets.slice(0, 12);
+  }, [filteredMarkets, showAllMarkets]);
 
   const filterButtons = [
     { id: 'all', label: 'All' },
-    { id: 'open', label: 'Open' },
-    { id: 'close', label: 'Closed' },
+    { id: 'open', label: 'Open', dot: 'bg-emerald-400' },
+    { id: 'close', label: 'Close', dot: 'bg-red-500' },
     { id: 'morning', label: 'Morning' },
     { id: 'day', label: 'Day' },
     { id: 'night', label: 'Night' },
   ];
 
   return (
-    <section id="all-markets" className="w-full space-y-6">
-      {/* Search + Filter Toolbar */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <section id="all-markets" className="w-full space-y-5">
+      {/* Search + Filter Bar */}
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         {!hideSearchInput && (
-          <div className="relative flex-1 max-w-sm">
+          <div className="relative flex-1 max-w-md">
             <svg
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500"
+              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               fill="none"
               stroke="currentColor"
               strokeWidth={1.8}
@@ -240,8 +248,8 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchChange?.(e.target.value)}
-              placeholder="Search markets or games..."
-              className="w-full rounded-lg border border-white/[0.08] bg-[#151a24] py-2 pl-9 pr-3 text-xs sm:text-sm text-white placeholder-slate-500 transition focus:border-white/25 focus:outline-none"
+              placeholder="Search markets, games..."
+              className="w-full rounded-full border border-white/10 bg-[#0e1525] py-2 pl-9 pr-4 text-xs sm:text-sm text-white placeholder-slate-500 focus:border-amber-400/60 focus:outline-none"
             />
           </div>
         )}
@@ -254,13 +262,14 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
                 key={btn.id}
                 type="button"
                 onClick={() => setFilter(btn.id)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition ${
                   active
-                    ? 'bg-amber-500 text-slate-950 font-semibold'
-                    : 'bg-[#151a24] text-slate-400 border border-white/[0.07] hover:text-white'
+                    ? 'bg-amber-400 text-slate-950'
+                    : 'border border-white/10 bg-[#0e1525] text-slate-300 hover:border-amber-400/40'
                 }`}
               >
-                {btn.label}
+                {btn.dot && !active && <span className={`h-1.5 w-1.5 rounded-full ${btn.dot}`} />}
+                <span>{btn.label}</span>
               </button>
             );
           })}
@@ -270,21 +279,31 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
       {/* Popular Markets */}
       {!loading && popularMarkets.length > 0 && (
         <div>
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-semibold tracking-tight text-white">
-              Popular Markets
-            </h2>
+          <div className="mb-2.5 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <svg className="h-4 w-4 text-amber-400" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2H5v-2z" />
+              </svg>
+              <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+                Popular Markets
+              </h2>
+            </div>
             <button
               type="button"
               onClick={() => setShowAllPopular((v) => !v)}
-              className="text-xs font-medium text-slate-400 transition hover:text-white"
+              className="text-xs font-semibold text-amber-400 hover:text-amber-300"
             >
-              {showAllPopular ? 'Show less' : 'View all'}
+              {showAllPopular ? 'Show less' : 'View All →'}
             </button>
           </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {popularMarkets.map((market) => (
-              <MarketCard key={`pop-${market.id}`} market={market} onOpen={openMarket} />
+              <MarketCard
+                key={`pop-${market.id}`}
+                market={market}
+                onOpen={openMarket}
+                showClock={false}
+              />
             ))}
           </div>
         </div>
@@ -292,32 +311,49 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
 
       {/* All Markets */}
       <div>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="text-base font-semibold tracking-tight text-white">
-            All Markets
-          </h2>
-          <span className="text-xs tabular-nums text-slate-500">
-            {filteredMarkets.length} total
-          </span>
+        <div className="mb-2.5 flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <span className="grid h-4 w-4 grid-cols-2 gap-0.5 rounded bg-amber-400 p-0.5">
+              <span className="rounded-[1px] bg-slate-950" />
+              <span className="rounded-[1px] bg-slate-950" />
+              <span className="rounded-[1px] bg-slate-950" />
+              <span className="rounded-[1px] bg-slate-950" />
+            </span>
+            <h2 className="text-sm font-bold uppercase tracking-wider text-white">
+              All Markets
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAllMarkets((v) => !v)}
+            className="text-xs font-semibold text-amber-400 hover:text-amber-300"
+          >
+            {showAllMarkets ? `${filteredMarkets.length} Markets` : 'View All →'}
+          </button>
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {[...Array(5)].map((_, idx) => (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {[...Array(4)].map((_, idx) => (
               <div
                 key={`mkt-skeleton-${idx}`}
-                className="h-28 animate-pulse rounded-xl border border-white/[0.06] bg-[#151a24]"
+                className="h-36 animate-pulse rounded-lg border border-amber-400/30 bg-[#0c1424]"
               />
             ))}
           </div>
-        ) : filteredMarkets.length === 0 ? (
-          <div className="rounded-xl border border-white/[0.06] bg-[#151a24] py-10 text-center text-sm text-slate-400">
+        ) : visibleAllMarkets.length === 0 ? (
+          <div className="rounded-lg border border-amber-400/30 bg-[#0c1424] py-10 text-center text-sm text-slate-400">
             No markets match your filter.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {filteredMarkets.map((market) => (
-              <MarketCard key={market.id} market={market} onOpen={openMarket} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {visibleAllMarkets.map((market) => (
+              <MarketCard
+                key={market.id}
+                market={market}
+                onOpen={openMarket}
+                showClock
+              />
             ))}
           </div>
         )}

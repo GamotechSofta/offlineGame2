@@ -136,22 +136,13 @@ const AppHeader = () => {
   const displayBalance = balance != null ? Number(balance) : 0;
   const formattedBalance = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0, minimumFractionDigits: 0 }).format(displayBalance);
 
-  const scrollToMarkets = () => {
-    const el = document.getElementById('all-markets');
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      navigate('/');
-    }
-  };
-
   return (
     <>
       <div
         ref={headerRef}
         className={`fixed top-0 left-0 right-0 z-50 w-full pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))] py-1 sm:py-1 md:py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top,0px))] sm:pt-[calc(0.25rem+env(safe-area-inset-top,0px))] md:pt-[calc(0.375rem+env(safe-area-inset-top,0px))] pb-1 sm:pb-1 md:pb-1.5 transition-colors ${
           isRoyalHome
-            ? 'bg-[#0d1017]/95 backdrop-blur-md border-b border-white/[0.07] text-white'
+            ? 'bg-transparent text-white'
             : 'bg-white border-b-2 border-gray-300'
         }`}
       >
@@ -175,16 +166,7 @@ const AppHeader = () => {
               </div>
             </button>
 
-            {isRoyalHome ? (
-              <Link to="/" className="flex items-center gap-2 shrink-0" title="Home">
-                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500 text-slate-950 font-black text-sm">
-                  A
-                </span>
-                <span className="text-base font-bold tracking-tight text-white">
-                  Aakda
-                </span>
-              </Link>
-            ) : (
+            {!isRoyalHome && (
               <Link
                 to="/"
                 className="w-8 h-8 sm:w-7 sm:h-7 md:w-8 md:h-8 shrink-0 rounded-lg bg-gray-50 border-2 border-gray-300 flex items-center justify-center cursor-pointer active:scale-95 hover:bg-gray-100 transition-all duration-200 shadow-sm"
@@ -194,39 +176,6 @@ const AppHeader = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
               </Link>
-            )}
-
-            {isRoyalHome && (
-              <nav className="hidden md:flex items-center gap-1 ml-4" aria-label="Primary">
-                <button
-                  type="button"
-                  onClick={() => navigate('/')}
-                  className="rounded-lg bg-white/[0.08] px-3 py-1.5 text-xs font-medium text-white"
-                >
-                  Home
-                </button>
-                <button
-                  type="button"
-                  onClick={scrollToMarkets}
-                  className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
-                >
-                  Markets
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/games')}
-                  className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
-                >
-                  Casino
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/lottery')}
-                  className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-400 transition hover:bg-white/[0.05] hover:text-white"
-                >
-                  Lottery
-                </button>
-              </nav>
             )}
           </div>
 

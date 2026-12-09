@@ -181,12 +181,29 @@
   }
 }
 
+html,
+body,
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
 .scrollbar-hidden {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
 .scrollbar-hidden::-webkit-scrollbar {
+  display: none;
   width: 0;
   height: 0;
 }
@@ -250,7 +267,7 @@ input[type="date"]::-webkit-clear-button {
 html {
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
-  background: #ffffff;
+  background: #0d1017;
   height: 100%;
 }
 
@@ -259,7 +276,7 @@ body {
   min-height: 100dvh;
   min-height: -webkit-fill-available;
   padding-bottom: env(safe-area-inset-bottom, 0);
-  background: #ffffff;
+  background: #0d1017;
   position: relative;
   color: #1f2937;
   overscroll-behavior-x: none;
@@ -271,7 +288,7 @@ body {
 }
 
 #root {
-  background: #ffffff;
+  background: transparent;
   min-height: 100dvh;
   min-height: -webkit-fill-available;
   overflow-x: hidden;

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import Section1 from '../components/Section1';
-import { API_BASE_URL, getAuthHeaders } from '../config/api';
+import { API_BASE_URL, clearUserSession, getAuthHeaders } from '../config/api';
 
 const GAME_LAUNCH_URL_KEY_PREFIX = 'og2GameEmbedLaunchUrl::';
 const GAME_LAUNCH_NAME_KEY_PREFIX = 'og2GameEmbedName::';
@@ -29,14 +29,14 @@ const TOP_GAMES_FALLBACK = [
   { name: 'Ludo Multiplayer', category: 'board', image: '/images/game-ludo.jpg' },
 ];
 
-const RAIL_ITEMS = [
+const SIDEBAR_PRIMARY = [
   {
     id: 'home',
     label: 'Home',
     path: '/',
     icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z" />
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M6 3h12l4 6-10 12L2 9l4-6z" />
       </svg>
     ),
   },
@@ -45,31 +45,86 @@ const RAIL_ITEMS = [
     label: 'Search',
     focusSearch: true,
     icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
         <circle cx="11" cy="11" r="7" />
-        <path strokeLinecap="round" d="M20 20l-3.5-3.5" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35" />
       </svg>
     ),
   },
+];
+
+const SIDEBAR_CATEGORIES = [
   {
     id: 'markets',
     label: 'Markets',
     scrollTo: 'all-markets',
     icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M4 19h16M7 16V9m5 7V5m5 11v-4" />
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v18h18M7 16v-4m5 4V8m5 8v-6" />
       </svg>
     ),
   },
   {
-    id: 'casino',
+    id: 'other',
     label: 'Casino',
+    tabId: 'other',
     path: '/games',
+    hasChevron: true,
     icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <circle cx="12" cy="12" r="3" />
+      </svg>
+    ),
+  },
+  {
+    id: 'rummy',
+    label: 'Rummy',
+    tabId: 'rummy',
+    hasChevron: true,
+    icon: (
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <rect x="6" y="3" width="11" height="15" rx="2" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M10 8h3M4 7v12a2 2 0 002 2h9" />
+      </svg>
+    ),
+  },
+  {
+    id: 'poker',
+    label: 'Poker',
+    tabId: 'poker',
+    hasChevron: true,
+    icon: (
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <rect x="7" y="4" width="10" height="14" rx="2" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 8v10a2 2 0 002 2h8" />
+      </svg>
+    ),
+  },
+  {
+    id: 'teenpatti',
+    label: 'Teen Patti',
+    tabId: 'teenpatti',
+    hasChevron: true,
+    icon: (
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <rect x="7" y="4" width="11" height="14" rx="2" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M4 8v10a2 2 0 002 2h9" />
+      </svg>
+    ),
+  },
+  {
+    id: 'board',
+    label: 'Board',
+    tabId: 'board',
+    hasChevron: true,
+    icon: (
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
         <rect x="4" y="4" width="16" height="16" rx="3" />
         <circle cx="9" cy="9" r="1.2" fill="currentColor" />
         <circle cx="15" cy="15" r="1.2" fill="currentColor" />
+        <circle cx="15" cy="9" r="1.2" fill="currentColor" />
+        <circle cx="9" cy="15" r="1.2" fill="currentColor" />
       </svg>
     ),
   },
@@ -78,67 +133,47 @@ const RAIL_ITEMS = [
     label: 'Lottery',
     path: '/lottery',
     icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
         <path strokeLinecap="round" strokeLinejoin="round" d="M4 8a2 2 0 012-2h12a2 2 0 012 2v2a2 2 0 100 4v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2a2 2 0 100-4V8z" />
-      </svg>
-    ),
-  },
-  {
-    id: 'history',
-    label: 'My Bets',
-    path: '/bids',
-    icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-        <circle cx="12" cy="12" r="9" />
-        <path strokeLinecap="round" d="M12 7v5l3 2" />
-      </svg>
-    ),
-  },
-  {
-    id: 'funds',
-    label: 'Wallet',
-    path: '/funds',
-    icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-        <rect x="3" y="6" width="18" height="12" rx="2" />
-        <circle cx="16" cy="12" r="1.3" fill="currentColor" />
-      </svg>
-    ),
-  },
-  {
-    id: 'settings',
-    label: 'Profile',
-    path: '/profile',
-    icon: (
-      <svg className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-        <circle cx="12" cy="8" r="3.5" />
-        <path strokeLinecap="round" d="M5 19.5c0-3 3.1-5 7-5s7 2 7 5" />
       </svg>
     ),
   },
 ];
 
-const HERO_SLIDES = [
+const SIDEBAR_ACCOUNT = [
   {
-    title: 'Casino & Matka',
-    subtitle: 'Live markets, hourly lottery draws, and instant casino tables.',
-    cta: 'Play Now',
-    path: '/games',
-    bgImage: '/images/royal-hero.jpg',
+    id: 'history',
+    label: 'Bet History',
+    path: '/bids',
+    hasRightChevron: true,
+    icon: (
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 12a9 9 0 103-6.7L3 8M3 3v5h5M12 7v5l3 2" />
+      </svg>
+    ),
   },
   {
-    title: 'Daily Matka Markets',
-    subtitle: 'Check live results and place open or close bids in seconds.',
-    cta: 'View Markets',
-    scrollTo: 'all-markets',
-    bgImage: '/images/royal-hero.jpg',
+    id: 'wallet',
+    label: 'Wallet',
+    path: '/funds',
+    icon: (
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <rect x="3" y="6" width="18" height="13" rx="2" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M3 10h18" />
+        <circle cx="16.5" cy="14.5" r="1.2" fill="currentColor" />
+      </svg>
+    ),
   },
   {
-    title: '2D & 3D Lottery',
-    subtitle: 'Scheduled slot draws with fast wallet settlement.',
-    cta: 'Open Lottery',
-    path: '/lottery',
-    bgImage: '/images/game-lottery.jpg',
+    id: 'settings',
+    label: 'Settings',
+    path: '/profile',
+    icon: (
+      <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="3" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09a1.65 1.65 0 00-1-1.51 1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09a1.65 1.65 0 001.51-1 1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33h.08a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06a1.65 1.65 0 00-.33 1.82v.08a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z" />
+      </svg>
+    ),
   },
 ];
 
@@ -153,21 +188,12 @@ const TAB_FILTERS = [
 
 const Home = () => {
   const navigate = useNavigate();
-  const [activeSlide, setActiveSlide] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [liveGames, setLiveGames] = useState([]);
   const [launchingKey, setLaunchingKey] = useState('');
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const recRowRef = useRef(null);
-
-  useEffect(() => {
-    if (paused) return undefined;
-    const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
-    }, 5500);
-    return () => clearInterval(timer);
-  }, [paused]);
 
   useEffect(() => {
     let mounted = true;
@@ -214,6 +240,19 @@ const Home = () => {
   }, []);
 
   const handleAction = (item) => {
+    setSidebarOpen(false);
+    if (item?.signOut) {
+      clearUserSession();
+      return;
+    }
+    if (item?.tabId) {
+      setActiveTab(item.tabId);
+      const recEl = document.getElementById('recommended-games-section');
+      if (recEl) {
+        recEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+    }
     if (item?.focusSearch) {
       const el = document.getElementById('hub-search-input');
       if (el) {
@@ -321,7 +360,7 @@ const Home = () => {
 
   const recommendedGames = useMemo(() => {
     const source = liveGames.length > 0 ? liveGames : RECOMMENDED_GAMES_FALLBACK;
-    return filterGameList(source).slice(0, 6);
+    return filterGameList(source).slice(0, 4);
   }, [liveGames, activeTab, searchQuery]);
 
   const topGames = useMemo(() => {
@@ -329,106 +368,153 @@ const Home = () => {
     return filterGameList(source);
   }, [liveGames, activeTab, searchQuery]);
 
-  const currentHero = HERO_SLIDES[activeSlide];
-
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#0d1017] text-white">
-      <div className="mx-auto flex w-full max-w-[1680px]">
-        {/* Clean Minimal Sidebar Rail */}
-        <aside className="hidden lg:flex w-16 shrink-0 flex-col items-center border-r border-white/[0.06] bg-[#0b0e14] py-4">
-          <nav className="flex w-full flex-col items-center gap-2" aria-label="Sidebar Navigation">
-            {RAIL_ITEMS.map((item) => {
-              const isActive = item.id === 'home';
-              return (
+      <div className="mx-auto w-full max-w-[1680px]">
+        {/* Hover-Expanding Transparent Sidebar Rail (overlays full-bleed hero) */}
+        <aside
+          onMouseEnter={() => setSidebarOpen(true)}
+          onMouseLeave={() => setSidebarOpen(false)}
+          className={`hidden lg:flex fixed top-0 left-0 bottom-0 z-40 pt-[var(--app-header-height,56px)] flex-col justify-between transition-all duration-200 overflow-hidden ${
+            sidebarOpen
+              ? 'w-64 border-r border-white/10 bg-gradient-to-r from-[#090b10]/75 via-[#090b10]/45 to-[#090b10]/15 backdrop-blur-[2px]'
+              : 'w-[72px] bg-transparent'
+          }`}
+        >
+          <div className="flex-1 overflow-y-auto overflow-x-hidden py-3 scrollbar-hidden">
+            {/* Primary Items */}
+            <nav className="space-y-1 px-2" aria-label="Sidebar Navigation">
+              {SIDEBAR_PRIMARY.map((item) => {
+                const isActive = item.id === 'home';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleAction(item)}
+                    className={`relative flex w-full rounded-lg transition ${
+                      sidebarOpen
+                        ? 'flex-row items-center justify-start gap-3.5 px-3 py-2.5 text-sm font-semibold'
+                        : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
+                    } ${
+                      isActive
+                        ? 'text-[#f59e0b]'
+                        : 'text-slate-100 hover:bg-white/[0.06] hover:text-white'
+                    }`}
+                  >
+                    {isActive && (
+                      <span className="absolute left-0 top-1/2 h-6 w-1 -translate-y-1/2 rounded-r-full bg-[#f59e0b]" />
+                    )}
+                    {item.icon}
+                    <span className="truncate leading-tight">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Categories */}
+            <div className="mt-2 pt-2 px-2">
+              {sidebarOpen && (
+                <div className="mb-1.5 px-3 text-[11px] font-bold uppercase tracking-widest text-slate-400">
+                  Categories
+                </div>
+              )}
+              <div className="space-y-1">
+                {SIDEBAR_CATEGORIES.map((item) => {
+                  const isActive = item.tabId && activeTab === item.tabId;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleAction(item)}
+                      className={`flex w-full rounded-lg transition ${
+                        sidebarOpen
+                          ? 'flex-row items-center justify-between px-3 py-2.5 text-sm font-semibold'
+                          : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
+                      } ${
+                        isActive
+                          ? 'text-[#f59e0b]'
+                          : 'text-slate-100 hover:bg-white/[0.06] hover:text-white'
+                      }`}
+                    >
+                      <span className={`flex min-w-0 ${sidebarOpen ? 'flex-row items-center gap-3.5' : 'flex-col items-center gap-1'}`}>
+                        {item.icon}
+                        <span className="truncate leading-tight">{item.label}</span>
+                      </span>
+                      {sidebarOpen && item.hasChevron && (
+                        <span className="text-xs text-slate-400">⌄</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Account / History / Settings */}
+            <div className="mt-2 border-t border-white/10 pt-2.5 px-2 space-y-1">
+              {SIDEBAR_ACCOUNT.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => handleAction(item)}
-                  className={`flex w-12 flex-col items-center gap-1 rounded-lg py-2 transition-colors ${
-                    isActive
-                      ? 'bg-white/[0.08] text-amber-400'
-                      : 'text-slate-400 hover:bg-white/[0.04] hover:text-white'
+                  className={`flex w-full rounded-lg text-slate-100 transition hover:bg-white/[0.06] hover:text-white ${
+                    sidebarOpen
+                      ? 'flex-row items-center justify-between px-3 py-2.5 text-sm font-semibold'
+                      : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
                   }`}
                 >
-                  {item.icon}
-                  <span className="text-[10px] font-medium leading-none">{item.label}</span>
+                  <span className={`flex min-w-0 ${sidebarOpen ? 'flex-row items-center gap-3.5' : 'flex-col items-center gap-1'}`}>
+                    {item.icon}
+                    <span className="truncate leading-tight">{item.label}</span>
+                  </span>
+                  {sidebarOpen && item.hasRightChevron && (
+                    <span className="text-sm text-slate-400">›</span>
+                  )}
                 </button>
-              );
-            })}
-          </nav>
+              ))}
+            </div>
+          </div>
+
+          {/* Sign Out */}
+          <div className="border-t border-white/10 p-2">
+            <button
+              type="button"
+              onClick={() => handleAction({ signOut: true })}
+              className={`flex w-full rounded-lg text-slate-100 transition hover:bg-rose-500/15 hover:text-rose-300 ${
+                sidebarOpen
+                  ? 'flex-row items-center justify-start gap-3.5 px-3 py-2.5 text-sm font-semibold'
+                  : 'flex-col items-center justify-center gap-1 py-2 text-[11px] font-semibold'
+              }`}
+            >
+              <svg className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth={1.9} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4M10 17l5-5-5-5M15 12H3" />
+              </svg>
+              <span className="leading-tight">Sign Out</span>
+            </button>
+          </div>
         </aside>
 
-        {/* Main Content */}
-        <main className="min-w-0 flex-1 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-12">
-          {/* Editorial Hero Banner */}
-          <section className="relative flex min-h-[240px] sm:min-h-[320px] md:min-h-[380px] lg:min-h-[420px] w-full items-end md:items-center justify-end overflow-hidden bg-[#121622]">
-            <img
-              src={currentHero.bgImage}
-              alt={currentHero.title}
-              className="absolute inset-0 h-full w-full object-cover object-[center_20%] brightness-105 transition-opacity duration-500"
-            />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#0d1017] via-[#0d1017]/20 to-transparent" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-[#0d1017]/20 to-[#0d1017]/75 hidden md:block" />
-
-            <div className="relative z-10 flex w-full flex-col items-start md:items-end md:pr-14 lg:pr-20 px-5 py-7 md:text-right">
-              <div className="max-w-md">
-                <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold tracking-tight text-white drop-shadow-[0_2px_12px_rgba(0,0,0,0.85)]">
-                  {currentHero.title}
-                </h1>
-                <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-100 drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
-                  {currentHero.subtitle}
-                </p>
-                <div className="mt-4 flex items-center md:justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => handleAction(currentHero)}
-                    className="inline-flex items-center gap-2 rounded-lg bg-amber-500 px-5 py-2 text-xs sm:text-sm font-semibold text-slate-950 shadow-lg transition hover:bg-amber-400 active:scale-[0.98]"
-                  >
-                    <span>{currentHero.cta}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAction({ scrollTo: 'all-markets' })}
-                    className="rounded-lg border border-white/25 bg-black/35 px-4 py-2 text-xs sm:text-sm font-medium text-white backdrop-blur-sm transition hover:bg-black/55"
-                  >
-                    Markets
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Carousel Controls */}
-            <div className="absolute bottom-4 right-5 z-20 flex items-center gap-1.5">
-              <button
-                type="button"
-                aria-label="Previous slide"
-                onClick={() => setActiveSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length)}
-                className="flex h-7 w-7 items-center justify-center rounded-md bg-black/50 text-xs text-white/85 backdrop-blur-sm hover:bg-black/75"
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                aria-label={paused ? 'Play carousel' : 'Pause carousel'}
-                onClick={() => setPaused((p) => !p)}
-                className="flex h-7 w-7 items-center justify-center rounded-md bg-black/50 text-[10px] text-white/85 backdrop-blur-sm hover:bg-black/75"
-              >
-                {paused ? '▶' : '❚❚'}
-              </button>
-              <button
-                type="button"
-                aria-label="Next slide"
-                onClick={() => setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)}
-                className="flex h-7 w-7 items-center justify-center rounded-md bg-black/50 text-xs text-white/85 backdrop-blur-sm hover:bg-black/75"
-              >
-                ›
-              </button>
-            </div>
+        {/* Main Content (Hero spans full width behind Header & Sidebar) */}
+        <main className="min-w-0 w-full pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-12">
+          {/* Hero Banner */}
+          <section className="relative w-full overflow-hidden bg-[#0d1017]">
+            <button
+              type="button"
+              onClick={() => navigate('/games')}
+              className="block w-full cursor-pointer text-left"
+              aria-label="Open Casino Games"
+            >
+              <img
+                src="/images/hero-banner-4k.jpg"
+                alt="Casino & Satta Matka"
+                className="block w-full h-[210px] sm:h-[300px] md:h-[380px] lg:h-[460px] object-cover object-top"
+              />
+            </button>
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#0d1017] to-transparent" />
           </section>
 
-          <div className="space-y-8 px-4 sm:px-6 md:px-8 pt-2">
+          <div className="space-y-8 px-4 sm:px-6 md:px-8 lg:pl-20 lg:pr-8 pt-2">
             {/* Recommended Games */}
-            <section aria-label="Recommended Games" className="relative">
+            <section id="recommended-games-section" aria-label="Recommended Games" className="relative">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-base font-semibold tracking-tight text-white">
                   Recommended
@@ -455,7 +541,7 @@ const Home = () => {
               <div className="relative">
                 <div
                   ref={recRowRef}
-                  className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6"
+                  className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
                 >
                   {recommendedGames.map((game, idx) => {
                     const key = game.gameCode || game.name;
@@ -520,7 +606,7 @@ const Home = () => {
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                 {topGames.map((game, idx) => {
                   const key = game.gameCode || game.name;
                   const isLaunching = launchingKey && launchingKey === key;

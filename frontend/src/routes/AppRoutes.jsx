@@ -98,6 +98,12 @@ const Layout = ({ children }) => {
   );
 
   useEffect(() => {
+    const bg = isHomePage ? '#0d1017' : '#ffffff';
+    document.documentElement.style.backgroundColor = bg;
+    document.body.style.backgroundColor = bg;
+  }, [isHomePage]);
+
+  useEffect(() => {
     const viewportMeta = document.querySelector('meta[name="viewport"]');
     if (!viewportMeta) return undefined;
 
@@ -352,7 +358,7 @@ const Layout = ({ children }) => {
     return (
       <div className="min-h-screen min-h-ios-screen pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 bg-[#0d1017] w-full">
         <AppHeader />
-        <div className="pt-[var(--app-header-height,56px)]">
+        <div>
           {children}
         </div>
         <BottomNavbar />
