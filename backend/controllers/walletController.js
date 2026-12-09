@@ -39,9 +39,19 @@ export const getTransactions = async (req, res) => {
         const query = {};
         const bookieUserIds = await getBookieUserIds(req.admin);
         if (bookieUserIds !== null) {
-            query.userId = { $in: bookieUserIds };
-        }
-        if (userId) {
+            if (userId) {
+                const allowedSet = new Set(bookieUserIds.map((id) => String(id)));
+                if (!allowedSet.has(String(userId))) {
+                    return res.status(403).json({
+                        success: false,
+                        message: 'Access denied for this user',
+                    });
+                }
+                query.userId = userId;
+            } else {
+                query.userId = { $in: bookieUserIds };
+            }
+        } else if (userId) {
             query.userId = userId;
         }
         const transactions = await WalletTransaction.find(query)
@@ -245,29 +255,30 @@ export const adjustBalance = async (req, res) => {
                 await session.endSession();
             }
         } else {
-            wallet = await Wallet.findOne({ userId });
-            if (!wallet) {
-                wallet = new Wallet({ userId, balance: 0 });
-            }
-
             if (type === 'credit') {
-                wallet.balance += numAmount;
+                wallet = await Wallet.findOneAndUpdate(
+                    { userId },
+                    { $inc: { balance: numAmount } },
+                    { new: true, upsert: true }
+                );
             } else if (type === 'debit') {
-                if (wallet.balance < numAmount) {
+                wallet = await Wallet.findOneAndUpdate(
+                    { userId, balance: { $gte: numAmount } },
+                    { $inc: { balance: -numAmount } },
+                    { new: true }
+                );
+                if (!wallet) {
                     return res.status(400).json({
                         success: false,
                         message: 'Insufficient balance',
                     });
                 }
-                wallet.balance -= numAmount;
             } else {
                 return res.status(400).json({
                     success: false,
                     message: 'type must be credit or debit',
                 });
             }
-
-            await wallet.save();
 
             await WalletTransaction.create({
                 userId,

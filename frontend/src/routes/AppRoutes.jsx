@@ -85,7 +85,7 @@ const Layout = ({ children }) => {
   const isLotteryQuizPage = location.pathname === '/lottery/quiz';
   const isThreeDQuizPage = location.pathname === '/lottery/3d/quiz';
   const isGamePlayPage = location.pathname.startsWith('/games/play/');
-  const isLotteryFullScreenPage = isTwoDGamePage || isThreeDGamePage || isLotteryQuizPage || isThreeDQuizPage;
+  const isLotteryFullScreenPage = isTwoDGamePage || isThreeDGamePage || isLotteryQuizPage || isThreeDQuizPage || isGamePlayPage;
   const isZoomTestPage = location.pathname === '/zoom-test';
   const isIOSDevice = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
   const [hasUser, setHasUser] = useState(null);

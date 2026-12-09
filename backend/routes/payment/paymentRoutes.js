@@ -57,7 +57,7 @@ router.get('/my-screenshot/:id', verifyUser, getPaymentScreenshot);
 
 // ===== Admin APIs =====
 router.get('/', verifyAdmin, getPayments);
-router.get('/generic', getPayments);
+router.get('/generic', verifyAdmin, getPayments);
 
 
 router.get('/pending-count', verifyAdmin, getPendingCount);

@@ -2,6 +2,21 @@ import crypto from 'crypto';
 import axios from 'axios';
 
 const DEFAULT_ORENG_BASE_URL = 'https://operations.oreng.in';
+const CATALOG_CACHE_TTL_MS = 60 * 1000;
+const catalogCache = new Map();
+
+const getCachedCatalog = async (cacheKey, fetcher) => {
+    const cached = catalogCache.get(cacheKey);
+    if (cached && cached.expiresAt > Date.now()) {
+        return cached.data;
+    }
+    const data = await fetcher();
+    catalogCache.set(cacheKey, {
+        data,
+        expiresAt: Date.now() + CATALOG_CACHE_TTL_MS,
+    });
+    return data;
+};
 
 export const getOrengConfig = () => {
     const baseUrl = String(process.env.ORENG_API_BASE_URL || DEFAULT_ORENG_BASE_URL)
@@ -84,21 +99,27 @@ export const callOrengOperation = async (payload) => {
 };
 
 /**
- * Operation 1070: Retrieve enabled providers list.
+ * Operation 1070: Retrieve enabled providers list (cached 60s).
  */
 export const fetchOrengProviders = async ({ currency } = {}) => {
-    const payload = { opType: 1070 };
-    if (currency) payload.currency = String(currency).trim().toUpperCase();
-    return callOrengOperation(payload);
+    const normalizedCurrency = currency ? String(currency).trim().toUpperCase() : '';
+    return getCachedCatalog(`providers:${normalizedCurrency || 'ALL'}`, () => {
+        const payload = { opType: 1070 };
+        if (normalizedCurrency) payload.currency = normalizedCurrency;
+        return callOrengOperation(payload);
+    });
 };
 
 /**
- * Operation 1071: Retrieve active games list.
+ * Operation 1071: Retrieve active games list (cached 60s).
  */
 export const fetchOrengGames = async ({ currency } = {}) => {
-    const payload = { opType: 1071 };
-    if (currency) payload.currency = String(currency).trim().toUpperCase();
-    return callOrengOperation(payload);
+    const normalizedCurrency = currency ? String(currency).trim().toUpperCase() : '';
+    return getCachedCatalog(`games:${normalizedCurrency || 'ALL'}`, () => {
+        const payload = { opType: 1071 };
+        if (normalizedCurrency) payload.currency = normalizedCurrency;
+        return callOrengOperation(payload);
+    });
 };
 
 /**

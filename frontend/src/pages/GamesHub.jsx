@@ -30,55 +30,54 @@ const getInitials = (value) => {
 
 const GamesHub = () => {
   const navigate = useNavigate();
-  const [games, setGames] = useState([]);
+  const [coreGames, setCoreGames] = useState([]);
+  const [casinoGames, setCasinoGames] = useState([]);
+  const [selectedProvider, setSelectedProvider] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [launchError, setLaunchError] = useState('');
   const [launchingCode, setLaunchingCode] = useState('');
-
-  const getAllGames = async () => {
-    const [coreResult, orengResult] = await Promise.allSettled([
-      axios.get(`${API_BASE_URL}/games`, { withCredentials: true }),
-      axios.get(`${API_BASE_URL}/oreng/games`, { withCredentials: true }),
-    ]);
-
-    const coreGames =
-      coreResult.status === 'fulfilled' && Array.isArray(coreResult.value?.data?.data)
-        ? coreResult.value.data.data
-        : [];
-
-    const orengGames =
-      orengResult.status === 'fulfilled' && Array.isArray(orengResult.value?.data?.data)
-        ? orengResult.value.data.data.map((g) => ({
-            _id: `oreng-${g.id}`,
-            name: g.name,
-            gameCode: `ORENG_${g.id}`,
-            gid: g.id,
-            image: g.media || '',
-            provider: g.provider || 'oreng',
-            isOreng: true,
-          }))
-        : [];
-
-    if (coreResult.status === 'rejected' && orengResult.status === 'rejected') {
-      const err = coreResult.reason;
-      const message =
-        err?.response?.data?.message ||
-        err?.message ||
-        'Failed to load games';
-      throw new Error(message);
-    }
-
-    return [...coreGames, ...orengGames];
-  };
 
   const loadGames = async () => {
     try {
       setLoading(true);
       setError('');
-      const list = await getAllGames();
-      setGames(list);
+
+      const [coreResult, orengResult] = await Promise.allSettled([
+        axios.get(`${API_BASE_URL}/games`, { withCredentials: true }),
+        axios.get(`${API_BASE_URL}/oreng/games`, { withCredentials: true }),
+      ]);
+
+      const nextCoreGames =
+        coreResult.status === 'fulfilled' && Array.isArray(coreResult.value?.data?.data)
+          ? coreResult.value.data.data
+          : [];
+
+      const nextCasinoGames =
+        orengResult.status === 'fulfilled' && Array.isArray(orengResult.value?.data?.data)
+          ? orengResult.value.data.data.map((g) => ({
+              _id: `oreng-${g.id}`,
+              name: g.name,
+              gameCode: `ORENG_${g.id}`,
+              gid: g.id,
+              image: g.media || '',
+              provider: g.provider || 'casino',
+              isOreng: true,
+            }))
+          : [];
+
+      if (coreResult.status === 'rejected' && orengResult.status === 'rejected') {
+        const err = coreResult.reason;
+        throw new Error(
+          err?.response?.data?.message || err?.message || 'Failed to load games'
+        );
+      }
+
+      setCoreGames(nextCoreGames);
+      setCasinoGames(nextCasinoGames);
     } catch (err) {
-      setGames([]);
+      setCoreGames([]);
+      setCasinoGames([]);
       setError(err?.message || 'Failed to load games');
     } finally {
       setLoading(false);
@@ -99,16 +98,16 @@ const GamesHub = () => {
     const externalPlayerId = getPlayerId();
 
     if (!gameCode) {
-      setError('Missing gameCode');
+      setLaunchError('Missing gameCode');
       return;
     }
     if (!externalPlayerId) {
-      setError('Player not found. Please login again.');
+      setLaunchError('Player not found. Please login again.');
       return;
     }
 
     try {
-      setError('');
+      setLaunchError('');
       setLaunchingCode(gameCode);
 
       const endpoint = game?.isOreng
@@ -164,10 +163,10 @@ const GamesHub = () => {
           state: { launchUrl, gameName },
         });
       } else {
-        setError('No launch URL returned by server.');
+        setLaunchError('No launch URL returned by server.');
       }
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || 'Failed to launch game');
+      setLaunchError(err?.response?.data?.message || err?.message || 'Failed to launch game');
     } finally {
       setLaunchingCode('');
     }
@@ -177,90 +176,177 @@ const GamesHub = () => {
     loadGames();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const casinoProviders = Array.from(
+    new Set(casinoGames.map((g) => String(g.provider || '').trim()).filter(Boolean))
+  );
+
+  const filteredCasinoGames =
+    selectedProvider === 'all'
+      ? casinoGames
+      : casinoGames.filter(
+          (g) => String(g.provider || '').trim().toLowerCase() === selectedProvider.toLowerCase()
+        );
+
+  const renderGameCard = (game, index) => {
+    const theme = CARD_THEMES[index % CARD_THEMES.length];
+    const title = game?.name || 'Unnamed Game';
+    const code = String(game?.gameCode || '').trim().toUpperCase();
+    const isLaunching = launchingCode === code;
+
+    return (
+      <div
+        key={game?._id || code || `game-${index}`}
+        className="group w-full overflow-hidden rounded-2xl border border-white/10 bg-slate-900 transition duration-300 hover:border-white/20"
+      >
+        <button
+          type="button"
+          onClick={() => launchGame(game)}
+          disabled={isLaunching}
+          className={`relative block w-full overflow-hidden rounded-2xl text-left ${
+            isLaunching ? 'cursor-not-allowed opacity-70' : 'cursor-pointer'
+          }`}
+        >
+          {game?.image ? (
+            <img
+              src={game.image}
+              alt={title}
+              className="h-24 w-full object-cover"
+              loading="lazy"
+              onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
+            />
+          ) : (
+            <div className={`flex h-24 items-center justify-center bg-gradient-to-br ${theme.accent} text-2xl font-bold text-white/95`}>
+              {getInitials(title)}
+            </div>
+          )}
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black to-transparent px-2 py-2">
+            <div className="truncate text-sm font-semibold text-white">
+              {isLaunching ? 'Launching...' : title}
+            </div>
+            <div className="mt-0.5 truncate text-[10px] text-slate-300">
+              {game?.isOreng && game?.provider ? prettifyText(game.provider) : 'Tap to explore'}
+            </div>
+          </div>
+        </button>
+      </div>
+    );
+  };
+
   return (
     <div className="min-h-screen bg-white px-2 sm:px-4 pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] text-slate-900">
-      <div className="w-full">
-        <div className="mb-3">
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">Games</h1>
-          <p className="mt-0.5 text-[11px] text-slate-500">Choose a game and start playing.</p>
-        </div>
-        {loading && (
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-            {[...Array(6)].map((_, idx) => (
-              <div
-                key={`skeleton-${idx}`}
-                className="animate-pulse overflow-hidden rounded-2xl border border-white/10 bg-slate-900"
+      <div className="w-full space-y-6">
+        <div>
+          <div className="mb-3">
+            <h1 className="text-xl font-bold tracking-tight text-slate-900">Games</h1>
+            <p className="mt-0.5 text-[11px] text-slate-500">Choose a game and start playing.</p>
+          </div>
+          {launchError && (
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+              <span>{launchError}</span>
+              <button
+                type="button"
+                onClick={() => setLaunchError('')}
+                className="shrink-0 rounded px-1.5 py-0.5 text-red-600 hover:bg-red-100"
+                aria-label="Dismiss error"
               >
-                <div className="h-24 bg-slate-800" />
-                <div className="px-2 py-2">
-                  <div className="h-3 w-2/5 rounded bg-slate-700" />
-                  <div className="mt-1.5 h-2.5 w-1/4 rounded bg-slate-800" />
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {!loading && error && (
-          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-6 text-center text-sm font-medium text-red-200">
-            {error}
-          </div>
-        )}
-
-        {!loading && !error && games.length === 0 && (
-          <div className="rounded-2xl border border-white/10 bg-slate-900 px-4 py-6 text-center text-sm font-medium text-slate-300">
-            No games found. Add games from Postman and refresh.
-          </div>
-        )}
-
-        {!loading && !error && games.length > 0 && (
-          <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-            {games.map((game, index) => {
-              const theme = CARD_THEMES[index % CARD_THEMES.length];
-              const title = game?.name || 'Unnamed Game';
-              return (
+                ✕
+              </button>
+            </div>
+          )}
+          {loading && (
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+              {[...Array(6)].map((_, idx) => (
                 <div
-                  key={game?._id || game?.gameCode || `game-${index}`}
-                  className="group w-full overflow-hidden rounded-2xl border border-white/10 bg-slate-900 transition duration-300 hover:border-white/20"
+                  key={`skeleton-${idx}`}
+                  className="animate-pulse overflow-hidden rounded-2xl border border-white/10 bg-slate-900"
                 >
+                  <div className="h-24 bg-slate-800" />
+                  <div className="px-2 py-2">
+                    <div className="h-3 w-2/5 rounded bg-slate-700" />
+                    <div className="mt-1.5 h-2.5 w-1/4 rounded bg-slate-800" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {!loading && error && (
+            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-6 text-center text-sm font-medium text-red-600">
+              {error}
+            </div>
+          )}
+
+          {!loading && !error && coreGames.length === 0 && casinoGames.length === 0 && (
+            <div className="rounded-2xl border border-white/10 bg-slate-900 px-4 py-6 text-center text-sm font-medium text-slate-300">
+              No games found. Add games and refresh.
+            </div>
+          )}
+
+          {!loading && !error && coreGames.length > 0 && (
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+              {coreGames.map((game, index) => renderGameCard(game, index))}
+            </div>
+          )}
+        </div>
+
+        {!loading && !error && (
+          <section aria-label="Casino">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-xl font-bold tracking-tight text-slate-900">Casino</h2>
+                  {casinoGames.length > 0 && (
+                    <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white">
+                      {filteredCasinoGames.length}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] text-slate-500">Live casino &amp; provider games.</p>
+              </div>
+
+              {casinoProviders.length > 1 && (
+                <div className="flex flex-wrap gap-1.5">
                   <button
                     type="button"
-                    onClick={() => launchGame(game)}
-                    disabled={launchingCode === String(game?.gameCode || '').trim().toUpperCase()}
-                    className={`relative block w-full overflow-hidden rounded-2xl text-left ${
-                      launchingCode === String(game?.gameCode || '').trim().toUpperCase()
-                        ? 'cursor-not-allowed opacity-70'
-                        : 'cursor-pointer'
+                    onClick={() => setSelectedProvider('all')}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      selectedProvider === 'all'
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                     }`}
                   >
-                    {game?.image ? (
-                      <img
-                        src={game.image}
-                        alt={title}
-                        className="h-24 w-full object-cover"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <div className={`flex h-24 items-center justify-center bg-gradient-to-br ${theme.accent} text-2xl font-bold text-white/95`}>
-                        {getInitials(title)}
-                      </div>
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black to-transparent px-2 py-2">
-                      <div className="truncate text-sm font-semibold text-white">
-                        {launchingCode === String(game?.gameCode || '').trim().toUpperCase()
-                          ? 'Launching...'
-                          : title}
-                      </div>
-                      <div className="mt-0.5 text-[10px] text-slate-300">Tap to explore</div>
-                    </div>
+                    All
                   </button>
+                  {casinoProviders.map((prov) => (
+                    <button
+                      key={prov}
+                      type="button"
+                      onClick={() => setSelectedProvider(prov)}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                        selectedProvider.toLowerCase() === prov.toLowerCase()
+                          ? 'bg-slate-900 text-white'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                      }`}
+                    >
+                      {prettifyText(prov)}
+                    </button>
+                  ))}
                 </div>
-              );
-            })}
-          </div>
+              )}
+            </div>
+
+            {filteredCasinoGames.length > 0 ? (
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+                {filteredCasinoGames.map((game, index) => renderGameCard(game, index))}
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-medium text-slate-500">
+                Casino games will appear here once Oreng provider credentials are configured.
+              </div>
+            )}
+          </section>
         )}
       </div>
     </div>

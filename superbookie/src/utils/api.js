@@ -2,8 +2,13 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3010
 const FRONTEND_URL = import.meta.env.VITE_FRONTEND_URL || 'http://localhost:5173';
 
 export const getBookieAuthHeaders = () => {
-    const bookie = JSON.parse(localStorage.getItem('bookie') || '{}');
-    const token = bookie?.token || '';
+    let token = '';
+    try {
+        const bookie = JSON.parse(localStorage.getItem('bookie') || '{}');
+        token = bookie?.token || '';
+    } catch {
+        token = '';
+    }
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     return headers;

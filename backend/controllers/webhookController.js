@@ -51,6 +51,31 @@ export const validateScreenshotUploadedWebhook = [
  * Validates incoming payload and forwards it to external webhook URL.
  */
 export const handleScreenshotUploadedWebhook = async (req, res) => {
+    const expectedSecret = String(process.env.WEBHOOK_SECRET || '').trim();
+    if (expectedSecret) {
+        const bearer = req.headers.authorization?.startsWith('Bearer ')
+            ? req.headers.authorization.slice(7).trim()
+            : '';
+        const providedSecret = String(
+            req.headers['x-webhook-secret'] ||
+            req.headers['webhook-secret'] ||
+            bearer ||
+            ''
+        ).trim();
+
+        if (!providedSecret || providedSecret !== expectedSecret) {
+            return res.status(401).json({
+                success: false,
+                message: 'Unauthorized webhook request',
+            });
+        }
+    } else if (process.env.NODE_ENV === 'production') {
+        return res.status(500).json({
+            success: false,
+            message: 'WEBHOOK_SECRET is not configured',
+        });
+    }
+
     const errors = validationResult(req);
     if (!errors.isEmpty()) {
         return res.status(400).json({

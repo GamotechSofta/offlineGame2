@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import User from '../models/user/user.js';
 import { Wallet, WalletTransaction } from '../models/wallet/wallet.js';
 import OrengSession from '../models/oreng/orengSession.js';
+import OrengTransaction from '../models/oreng/orengTransaction.js';
 import {
     buildOrengLaunchUrl,
     createOrengToken,
@@ -14,26 +15,30 @@ import {
 const roundCurrency = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
 const resolveUserForSeamless = async ({ userId, token }) => {
+    let user = null;
     const rawUserId = String(userId || '').trim();
     if (rawUserId) {
         if (mongoose.Types.ObjectId.isValid(rawUserId)) {
-            const byId = await User.findById(rawUserId).select('_id username').lean();
-            if (byId) return byId;
+            user = await User.findById(rawUserId).select('_id username isActive').lean();
         }
-        const byUsername = await User.findOne({ username: rawUserId }).select('_id username').lean();
-        if (byUsername) return byUsername;
-    }
-
-    const rawToken = String(token || '').trim();
-    if (rawToken) {
-        const session = await OrengSession.findOne({ token: rawToken }).select('userId').lean();
-        if (session?.userId) {
-            const bySession = await User.findById(session.userId).select('_id username').lean();
-            if (bySession) return bySession;
+        if (!user) {
+            user = await User.findOne({ username: rawUserId }).select('_id username isActive').lean();
         }
     }
 
-    return null;
+    if (!user) {
+        const rawToken = String(token || '').trim();
+        if (rawToken) {
+            const session = await OrengSession.findOne({ token: rawToken }).select('userId').lean();
+            if (session?.userId) {
+                user = await User.findById(session.userId).select('_id username isActive').lean();
+            }
+        }
+    }
+
+    if (!user) return { user: null, suspended: false };
+    if (user.isActive === false) return { user: null, suspended: true };
+    return { user, suspended: false };
 };
 
 /**
@@ -91,23 +96,23 @@ export const launchOrengGame = async (req, res) => {
             return res.status(400).json({ success: false, message: 'gid is required' });
         }
 
-        const user = await User.findById(req.userId).select('_id username').lean();
+        const user = await User.findById(req.userId).select('_id username isActive').lean();
         if (!user) {
             return res.status(404).json({ success: false, message: 'User not found' });
+        }
+        if (user.isActive === false) {
+            return res.status(403).json({ success: false, message: 'Account is suspended' });
         }
 
         const currency = String(req.body?.currency || process.env.CURRENCY || 'INR').trim().toUpperCase();
         const lang = String(req.body?.lang || req.body?.locale || 'en').trim();
         const extsess = req.body?.extsess ? String(req.body.extsess).trim() : crypto.randomUUID();
-        const closeUrl = req.body?.close_url || req.body?.returnUrl || undefined;
-        const callbackUrl = req.body?.callback_url || undefined;
 
+        // Never accept callback_url or close_url from client body (prevents Api-Key exfiltration)
         const sessionToken = await createOrengToken({
             userId: String(user._id),
             username: user.username,
             currency,
-            closeUrl,
-            callbackUrl,
             lang,
         });
 
@@ -181,10 +186,17 @@ export const handleOrengCallback = async (req, res) => {
 };
 
 const handleBalanceOperation = async (body, res) => {
-    const user = await resolveUserForSeamless({
+    const { user, suspended } = await resolveUserForSeamless({
         userId: body.user_id,
         token: body.token,
     });
+
+    if (suspended) {
+        return res.status(200).json({
+            status: false,
+            message: 'Account is suspended',
+        });
+    }
 
     if (!user) {
         return res.status(200).json({
@@ -220,10 +232,17 @@ const handleCreditTransferOperation = async (body, res) => {
         });
     }
 
-    const user = await resolveUserForSeamless({
+    const { user, suspended } = await resolveUserForSeamless({
         userId: body.user_id,
         token: body.token,
     });
+
+    if (suspended) {
+        return res.status(200).json({
+            status: false,
+            message: 'Account is suspended',
+        });
+    }
 
     if (!user) {
         return res.status(200).json({
@@ -232,65 +251,77 @@ const handleCreditTransferOperation = async (body, res) => {
         });
     }
 
-    const referenceId = `oreng:${tranid}`;
-    const existingTxn = await WalletTransaction.findOne({
-        userId: user._id,
-        referenceId,
-    })
-        .select('_id')
-        .lean();
+    const netDelta = roundCurrency(win - bet);
+    const gameType = String(body.game_type || (Number(body.ttype) === 2 ? 'refund' : 'play')).trim();
+    const gid = body.gid != null ? String(body.gid) : 'unknown';
+    const roundId = body.roundid ? String(body.roundid) : '';
 
-    if (existingTxn) {
-        const wallet = await Wallet.findOne({ userId: user._id }).select('balance').lean();
-        return res.status(200).json({
-            status: true,
-            message: roundCurrency(wallet?.balance ?? 0),
+    // Atomic idempotency lock via unique tranid index
+    let orengTx = null;
+    try {
+        orengTx = await OrengTransaction.create({
+            tranid,
+            userId: user._id,
+            bet,
+            win,
+            netDelta,
+            gid,
+            gameType,
+            roundId,
+            status: 'pending',
         });
+    } catch (err) {
+        if (err?.code === 11000) {
+            const wallet = await Wallet.findOne({ userId: user._id }).select('balance').lean();
+            return res.status(200).json({
+                status: true,
+                message: roundCurrency(wallet?.balance ?? 0),
+            });
+        }
+        throw err;
     }
 
-    const netDelta = roundCurrency(win - bet);
     let updatedWallet = null;
+    try {
+        // Ensure player has enough balance to cover `bet` even if win >= bet
+        const filter = bet > 0
+            ? { userId: user._id, balance: { $gte: roundCurrency(bet) } }
+            : { userId: user._id };
 
-    if (netDelta < 0) {
-        const debitAmount = roundCurrency(Math.abs(netDelta));
+        const update = netDelta !== 0
+            ? { $inc: { balance: netDelta } }
+            : { $setOnInsert: { balance: 0 } };
+
         updatedWallet = await Wallet.findOneAndUpdate(
-            { userId: user._id, balance: { $gte: debitAmount } },
-            { $inc: { balance: -debitAmount } },
-            { new: true }
+            filter,
+            update,
+            { new: true, ...(bet === 0 ? { upsert: true } : {}) }
         );
 
         if (!updatedWallet) {
+            await OrengTransaction.deleteOne({ _id: orengTx._id }).catch(() => {});
             return res.status(200).json({
                 status: false,
                 message: 'Insufficient balance',
             });
         }
-    } else if (netDelta > 0) {
-        updatedWallet = await Wallet.findOneAndUpdate(
-            { userId: user._id },
-            { $inc: { balance: netDelta } },
-            { new: true, upsert: true }
-        );
-    } else {
-        updatedWallet = await Wallet.findOneAndUpdate(
-            { userId: user._id },
-            { $setOnInsert: { balance: 0 } },
-            { new: true, upsert: true }
-        );
+
+        await OrengTransaction.updateOne({ _id: orengTx._id }, { $set: { status: 'completed' } });
+    } catch (err) {
+        await OrengTransaction.deleteOne({ _id: orengTx._id }).catch(() => {});
+        throw err;
     }
 
     const txType = netDelta < 0 ? 'debit' : 'credit';
     const txAmount = roundCurrency(Math.abs(netDelta));
-    const gameType = String(body.game_type || (Number(body.ttype) === 2 ? 'refund' : 'play')).trim();
-    const gid = body.gid != null ? String(body.gid) : 'unknown';
-    const roundSuffix = body.roundid ? ` round:${body.roundid}` : '';
+    const roundSuffix = roundId ? ` round:${roundId}` : '';
 
     await WalletTransaction.create({
         userId: user._id,
         type: txType,
         amount: txAmount,
         description: `Oreng ${gameType} (gid:${gid}${roundSuffix}) bet:${bet} win:${win}`,
-        referenceId,
+        referenceId: `oreng:${tranid}`,
     });
 
     return res.status(200).json({

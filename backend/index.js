@@ -24,6 +24,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import compression from 'compression';
 import helmet from 'helmet';
+import rateLimit from 'express-rate-limit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bankDetailRoutes from './routes/bankDetail/bankDetailRoutes.js';
@@ -59,7 +60,7 @@ const isProduction = process.env.NODE_ENV === 'production';
 const allowedOriginsRaw = process.env.ALLOWED_ORIGINS;
 if (isProduction && (!allowedOriginsRaw || !allowedOriginsRaw.trim())) {
     throw new Error(
-        'D:/bulk-load-tester-fixed.html'
+        'ALLOWED_ORIGINS environment variable must be configured in production'
     );
 }
 const allowedOrigins = allowedOriginsRaw
@@ -96,6 +97,29 @@ app.use(apiPerfLogger);
 app.use(express.json({ limit: '25mb' }));
 app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 
+// Rate limiters
+const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Too many requests, please try again later.' },
+});
+
+const apiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: 'Rate limit exceeded, please slow down.' },
+});
+
+app.use('/api/v1/users/login', authLimiter);
+app.use('/api/v1/admin/login', authLimiter);
+app.use('/api/v1/bookie/login', authLimiter);
+app.use('/api/v1/super-bookie/login', authLimiter);
+app.use('/api/v1', apiLimiter);
+
 // Inbound webhook relay (mounted early so partner webhooks are reachable)
 app.use('/api/v1', webhookRoutes);
 
@@ -107,15 +131,6 @@ app.use('/downloads', express.static(path.join(__dirname, 'public')));
 
 app.get('/', (req, res) => {
     res.send('Hello World!');
-});
-
-// Temporary: verify real client IP behind Render proxy
-app.get('/test-ip', (req, res) => {
-    res.json({
-        'req.ip': req.ip ?? null,
-        'req.headers[\'x-forwarded-for\']': req.headers['x-forwarded-for'] ?? null,
-        getClientIp: getClientIp(req),
-    });
 });
 
 app.use('/api/v1/markets', marketRoutes);
@@ -139,6 +154,15 @@ app.use('/api/v1/bank-details', bankDetailRoutes);
 app.use('/api/v1/quiz', quizRoutes);
 app.use('/api/v1/generics', genericRouter);
 app.use('/api/v1/banner-settings', bannerRoutes);
+
+// Global error handler (handles CORS, Multer, JSON syntax, and forwarded errors cleanly)
+app.use((err, req, res, _next) => {
+    const status = err?.status || err?.statusCode || (err?.message === 'Not allowed by CORS' ? 403 : 500);
+    return res.status(status).json({
+        success: false,
+        message: err?.message || 'Internal server error',
+    });
+});
 
 async function startServer() {
     await connectDB();

@@ -1398,23 +1398,56 @@ export const approvePayment = async (req, res) => {
                 session.endSession();
             }
         } else {
-            payment.status = 'approved';
-            payment.adminRemarks = adminRemarks || 'Approved';
-            payment.processedBy = req.admin._id;
-            payment.processedAt = new Date();
-            await payment.save();
-
-            let wallet = await Wallet.findOne({ userId: payment.userId._id });
-            if (!wallet) {
-                wallet = new Wallet({ userId: payment.userId._id, balance: 0 });
+            const approvedPayment = await Payment.findOneAndUpdate(
+                { _id: id, status: 'pending' },
+                {
+                    $set: {
+                        status: 'approved',
+                        adminRemarks: adminRemarks || 'Approved',
+                        processedBy: req.admin._id,
+                        processedAt: new Date(),
+                    },
+                },
+                { new: true }
+            );
+            if (!approvedPayment) {
+                return res.status(400).json({ success: false, message: 'Payment is not pending' });
             }
+            payment.status = approvedPayment.status;
+            payment.adminRemarks = approvedPayment.adminRemarks;
+            payment.processedBy = approvedPayment.processedBy;
+            payment.processedAt = approvedPayment.processedAt;
 
+            const uid = payment.userId._id || payment.userId;
             if (payment.type === 'deposit') {
-                wallet.balance += payment.amount;
-                await wallet.save();
+                await Wallet.findOneAndUpdate(
+                    { userId: uid },
+                    { $inc: { balance: payment.amount } },
+                    { new: true, upsert: true }
+                );
+                await WalletTransaction.create({
+                    userId: uid,
+                    type: 'credit',
+                    amount: payment.amount,
+                    description: 'Deposit approved',
+                    referenceId: String(payment._id),
+                });
             } else if (payment.type === 'withdrawal' && !payment.withdrawalWalletHeld) {
-                wallet.balance -= payment.amount;
-                await wallet.save();
+                const walletUpdate = await Wallet.findOneAndUpdate(
+                    { userId: uid, balance: { $gte: payment.amount } },
+                    { $inc: { balance: -payment.amount } },
+                    { new: true }
+                );
+                if (!walletUpdate) {
+                    await Payment.updateOne(
+                        { _id: id },
+                        { $set: { status: 'pending', adminRemarks: null, processedBy: null, processedAt: null } }
+                    );
+                    return res.status(400).json({
+                        success: false,
+                        message: 'User has insufficient balance for this withdrawal',
+                    });
+                }
             }
         }
 
@@ -1504,11 +1537,25 @@ export const rejectPayment = async (req, res) => {
             });
         }
 
-        payment.status = 'rejected';
-        payment.adminRemarks = adminRemarks || 'Rejected';
-        payment.processedBy = req.admin._id;
-        payment.processedAt = new Date();
-        await payment.save();
+        const rejectedPayment = await Payment.findOneAndUpdate(
+            { _id: id, status: 'pending' },
+            {
+                $set: {
+                    status: 'rejected',
+                    adminRemarks: adminRemarks || 'Rejected',
+                    processedBy: req.admin._id,
+                    processedAt: new Date(),
+                },
+            },
+            { new: true }
+        );
+        if (!rejectedPayment) {
+            return res.status(400).json({ success: false, message: 'Payment is not pending' });
+        }
+        payment.status = rejectedPayment.status;
+        payment.adminRemarks = rejectedPayment.adminRemarks;
+        payment.processedBy = rejectedPayment.processedBy;
+        payment.processedAt = rejectedPayment.processedAt;
         const paymentForBroadcastReject = paymentWithChain?.[0] || {
             ...payment.toObject(),
             userId: payment.userId,

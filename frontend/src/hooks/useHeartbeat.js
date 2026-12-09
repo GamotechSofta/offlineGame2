@@ -34,11 +34,6 @@ export const useHeartbeat = () => {
       }
     };
 
-    if (!isUserLoggedIn()) return;
-
-    sendHeartbeat();
-    intervalRef.current = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
-
     const refreshBalance = async () => {
       try {
         const res = await getBalance();
@@ -46,8 +41,23 @@ export const useHeartbeat = () => {
       } catch (_) {}
     };
 
+    const startPolling = () => {
+      if (!isUserLoggedIn() || intervalRef.current) return;
+      sendHeartbeat();
+      intervalRef.current = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
+    };
+
+    const stopPolling = () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
+
+    startPolling();
+
     const handleVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && isUserLoggedIn()) {
         sendHeartbeat();
         refreshBalance();
       }
@@ -55,7 +65,7 @@ export const useHeartbeat = () => {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     const handleUserInteraction = () => {
-      if (interactionHeartbeatInFlightRef.current) return;
+      if (!isUserLoggedIn() || interactionHeartbeatInFlightRef.current) return;
       interactionHeartbeatInFlightRef.current = true;
       Promise.resolve(sendHeartbeat()).finally(() => {
         interactionHeartbeatInFlightRef.current = false;
@@ -64,20 +74,15 @@ export const useHeartbeat = () => {
     document.addEventListener('click', handleUserInteraction, true);
     document.addEventListener('touchstart', handleUserInteraction, true);
 
-    const handleLogout = () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
-
-    window.addEventListener('userLogout', handleLogout);
+    window.addEventListener('userLogin', startPolling);
+    window.addEventListener('userLogout', stopPolling);
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
+      stopPolling();
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       document.removeEventListener('click', handleUserInteraction, true);
       document.removeEventListener('touchstart', handleUserInteraction, true);
-      window.removeEventListener('userLogout', handleLogout);
+      window.removeEventListener('userLogin', startPolling);
+      window.removeEventListener('userLogout', stopPolling);
     };
   }, []);
 };

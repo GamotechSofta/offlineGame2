@@ -4,8 +4,13 @@ const FRONTEND_URL = import.meta.env.VITE_FRONTEND_URL || 'http://localhost:5173
 const AUTH_KEY = 'bookie';
 
 export const getBookieAuthHeaders = () => {
-    const session = JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
-    const token = session?.token || '';
+    let token = '';
+    try {
+        const session = JSON.parse(localStorage.getItem(AUTH_KEY) || '{}');
+        token = session?.token || '';
+    } catch {
+        token = '';
+    }
     const headers = { 'Content-Type': 'application/json' };
     if (token) headers.Authorization = `Bearer ${token}`;
     return headers;

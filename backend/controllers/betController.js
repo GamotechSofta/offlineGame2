@@ -288,6 +288,9 @@ export const placeBet = async (req, res) => {
                 createdBets.push(bet);
             }
         } catch (createErr) {
+            if (betIds.length > 0) {
+                await Bet.deleteMany({ _id: { $in: betIds } }).catch(() => {});
+            }
             // Rollback: restore balance atomically
             await Wallet.findOneAndUpdate(
                 { userId },
@@ -328,6 +331,9 @@ export const placeBet = async (req, res) => {
                 );
             }
         } catch (txErr) {
+            if (betIds.length > 0) {
+                await Bet.deleteMany({ _id: { $in: betIds } }).catch(() => {});
+            }
             // Rollback: restore balance atomically
             await Wallet.findOneAndUpdate(
                 { userId },
@@ -566,6 +572,9 @@ export const placeBetForPlayer = async (req, res) => {
                 createdBets.push(bet);
             }
         } catch (createErr) {
+            if (betIds.length > 0) {
+                await Bet.deleteMany({ _id: { $in: betIds } }).catch(() => {});
+            }
             await Wallet.findOneAndUpdate(
                 { userId },
                 { $inc: { balance: totalAmount } },
@@ -587,6 +596,9 @@ export const placeBetForPlayer = async (req, res) => {
                 );
             }
         } catch (txErr) {
+            if (betIds.length > 0) {
+                await Bet.deleteMany({ _id: { $in: betIds } }).catch(() => {});
+            }
             await Wallet.findOneAndUpdate(
                 { userId },
                 { $inc: { balance: totalAmount } },

@@ -185,7 +185,6 @@ export const userLogin = async (req, res) => {
             secure: isProduction,
             sameSite: 'lax',
             maxAge: 7 * 24 * 60 * 60 * 1000,
-            ...(isProduction ? {} : { domain: 'localhost' }),
             path: '/',
         });
         const data = {
@@ -274,7 +273,6 @@ export const userLogout = async (req, res) => {
             httpOnly: true,
             secure: isProduction,
             sameSite: 'lax',
-            ...(isProduction ? {} : { domain: 'localhost' }),
             path: '/',
         });
         return res.status(200).json({ success: true, message: 'Logged out successfully' });
@@ -737,7 +735,6 @@ export const userSignup = async (req, res) => {
             secure: isProduction,
             sameSite: 'lax',
             maxAge: 7 * 24 * 60 * 60 * 1000,
-            ...(isProduction ? {} : { domain: 'localhost' }),
             path: '/',
         });
 

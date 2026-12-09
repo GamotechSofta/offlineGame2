@@ -78,6 +78,13 @@ const ensureWalletForPlayer = async (playerId, { autoCreate = isAutoCreateUsersE
 };
 
 export const verifyGenericPartnerAuth = (req, res, next) => {
+    const configured = String(process.env.PARTNER_TOKEN || '').trim();
+    if (process.env.NODE_ENV === 'production' && !configured) {
+        return res.status(500).json({
+            success: false,
+            error: 'PARTNER_TOKEN is not configured',
+        });
+    }
     const token = parseBearerToken(req.headers.authorization);
     if (!token || token !== getPartnerToken()) {
         return res.status(401).json({
@@ -164,7 +171,13 @@ export const genericWalletDebit = async (req, res) => {
             });
         }
 
-        if (wallet.balance < validAmount) {
+        const updatedWallet = await Wallet.findOneAndUpdate(
+            { userId: user._id, balance: { $gte: validAmount } },
+            { $inc: { balance: -validAmount } },
+            { new: true }
+        );
+
+        if (!updatedWallet) {
             return res.status(400).json({
                 success: false,
                 error: 'Insufficient balance',
@@ -174,9 +187,6 @@ export const genericWalletDebit = async (req, res) => {
                 },
             });
         }
-
-        wallet.balance -= validAmount;
-        await wallet.save();
 
         await WalletTransaction.create({
             userId: user._id,
@@ -190,7 +200,7 @@ export const genericWalletDebit = async (req, res) => {
             success: true,
             data: {
                 playerId: String(user._id),
-                balance: wallet.balance,
+                balance: updatedWallet.balance,
                 transactionId: normalizedTransactionId,
             },
         });
@@ -243,8 +253,11 @@ export const genericWalletCredit = async (req, res) => {
             });
         }
 
-        wallet.balance += validAmount;
-        await wallet.save();
+        const updatedWallet = await Wallet.findOneAndUpdate(
+            { userId: user._id },
+            { $inc: { balance: validAmount } },
+            { new: true, upsert: true }
+        );
 
         await WalletTransaction.create({
             userId: user._id,
@@ -258,7 +271,7 @@ export const genericWalletCredit = async (req, res) => {
             success: true,
             data: {
                 playerId: String(user._id),
-                balance: wallet.balance,
+                balance: updatedWallet.balance,
                 transactionId: normalizedTransactionId,
             },
         });
