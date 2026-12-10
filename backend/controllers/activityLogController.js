@@ -17,7 +17,10 @@ export const getLogs = async (req, res) => {
 
         const query = {};
         if (action) query.action = String(action).trim();
-        if (performedBy) query.performedBy = new RegExp(performedBy, 'i');
+        if (performedBy) {
+            const escaped = String(performedBy).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            query.performedBy = new RegExp(escaped, 'i');
+        }
         const allowedTypes = ['admin', 'super_admin', 'bookie', 'super_bookie', 'user', 'system'];
         if (performedByType && allowedTypes.includes(performedByType)) {
             query.performedByType = performedByType;

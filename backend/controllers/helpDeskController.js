@@ -28,6 +28,13 @@ export const createTicket = async (req, res) => {
         const userId = req.userId;
         const { subject, description } = req.body;
 
+        if (!userId || !subject || !description) {
+            return res.status(400).json({
+                success: false,
+                message: 'Subject and description are required',
+            });
+        }
+
         // Upload screenshots to Cloudinary
         let screenshots = [];
         if (req.files && req.files.length > 0) {
@@ -43,13 +50,6 @@ export const createTicket = async (req, res) => {
                     message: 'Failed to upload screenshots. Please try again.',
                 });
             }
-        }
-
-        if (!userId || !subject || !description) {
-            return res.status(400).json({
-                success: false,
-                message: 'Subject and description are required',
-            });
         }
 
         const ticket = new HelpDesk({
@@ -140,6 +140,13 @@ export const updateTicketStatus = async (req, res) => {
     try {
         const { id } = req.params;
         const { status, adminResponse } = req.body;
+        const allowedStatuses = ['open', 'in-progress', 'resolved', 'closed'];
+        if (!allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid status. Allowed values: open, in-progress, resolved, closed',
+            });
+        }
 
         const ticket = await HelpDesk.findById(id);
         if (!ticket) {

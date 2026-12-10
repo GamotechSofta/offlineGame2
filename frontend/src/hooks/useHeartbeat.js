@@ -3,16 +3,25 @@ import { API_BASE_URL, getAuthHeaders, clearUserSession } from '../config/api';
 import { getBalance, updateUserBalance } from '../api/bets';
 import { isUserLoggedIn } from '../session/userSession';
 
-const HEARTBEAT_INTERVAL_MS = 10 * 1000; // Faster session invalidation detection across devices
+const HEARTBEAT_INTERVAL_MS = 25 * 1000;
+const INTERACTION_COOLDOWN_MS = 20 * 1000;
 
 export const useHeartbeat = () => {
   const intervalRef = useRef(null);
-  const interactionHeartbeatInFlightRef = useRef(false);
+  const inFlightRef = useRef(false);
+  const lastSentAtRef = useRef(0);
 
   useEffect(() => {
-    const sendHeartbeat = async () => {
+    const sendHeartbeat = async ({ force = false } = {}) => {
       try {
-        if (!isUserLoggedIn()) return;
+        if (!isUserLoggedIn() || inFlightRef.current) return;
+        if (!force && typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+        const now = Date.now();
+        if (!force && now - lastSentAtRef.current < INTERACTION_COOLDOWN_MS) return;
+
+        inFlightRef.current = true;
+        lastSentAtRef.current = now;
+
         const res = await fetch(`${API_BASE_URL}/users/heartbeat`, {
           method: 'POST',
           credentials: 'include',
@@ -31,6 +40,8 @@ export const useHeartbeat = () => {
         }
       } catch {
         // Silently ignore network errors
+      } finally {
+        inFlightRef.current = false;
       }
     };
 
@@ -38,13 +49,17 @@ export const useHeartbeat = () => {
       try {
         const res = await getBalance();
         if (res.success && res.data?.balance != null) updateUserBalance(res.data.balance);
-      } catch (_) {}
+      } catch {
+        // Ignore transient balance fetch failures
+      }
     };
 
     const startPolling = () => {
       if (!isUserLoggedIn() || intervalRef.current) return;
-      sendHeartbeat();
-      intervalRef.current = setInterval(sendHeartbeat, HEARTBEAT_INTERVAL_MS);
+      void sendHeartbeat({ force: true });
+      intervalRef.current = setInterval(() => {
+        void sendHeartbeat();
+      }, HEARTBEAT_INTERVAL_MS);
     };
 
     const stopPolling = () => {
@@ -58,21 +73,18 @@ export const useHeartbeat = () => {
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible' && isUserLoggedIn()) {
-        sendHeartbeat();
-        refreshBalance();
+        void sendHeartbeat({ force: true });
+        void refreshBalance();
       }
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
+    // Throttled interaction check (cooldown prevents firing on every tap/click at 100k scale)
     const handleUserInteraction = () => {
-      if (!isUserLoggedIn() || interactionHeartbeatInFlightRef.current) return;
-      interactionHeartbeatInFlightRef.current = true;
-      Promise.resolve(sendHeartbeat()).finally(() => {
-        interactionHeartbeatInFlightRef.current = false;
-      });
+      void sendHeartbeat();
     };
-    document.addEventListener('click', handleUserInteraction, true);
-    document.addEventListener('touchstart', handleUserInteraction, true);
+    document.addEventListener('click', handleUserInteraction, { capture: true, passive: true });
+    document.addEventListener('touchstart', handleUserInteraction, { capture: true, passive: true });
 
     window.addEventListener('userLogin', startPolling);
     window.addEventListener('userLogout', stopPolling);

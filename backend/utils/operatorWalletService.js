@@ -39,33 +39,39 @@ export async function adjustOperatorWallet({
         throw err;
     }
 
-    const target = await Admin.findById(targetAdminId).select('username role balance status');
-    if (!target) {
+    const existing = await Admin.findById(targetAdminId).select('username role balance status').lean();
+    if (!existing) {
         const err = new Error('Account not found');
         err.status = 404;
         throw err;
     }
-    if (target.status !== 'active') {
+    if (existing.status !== 'active') {
         const err = new Error('Cannot adjust wallet for a suspended account');
         err.status = 400;
         throw err;
     }
 
-    const previousBalance = round2(target.balance || 0);
-    let newBalance = previousBalance;
+    const delta = type === 'credit' ? numAmount : -numAmount;
+    const filter = {
+        _id: targetAdminId,
+        status: 'active',
+        ...(type === 'debit' ? { balance: { $gte: numAmount } } : {}),
+    };
+    const updated = await Admin.findOneAndUpdate(
+        filter,
+        { $inc: { balance: delta } },
+        { new: true },
+    ).select('username role balance').lean();
 
-    if (type === 'credit') {
-        newBalance = round2(previousBalance + numAmount);
-    } else if (previousBalance < numAmount) {
+    if (!updated) {
         const err = new Error('Insufficient wallet balance');
         err.status = 400;
         throw err;
-    } else {
-        newBalance = round2(previousBalance - numAmount);
     }
 
-    target.balance = newBalance;
-    await target.save();
+    const newBalance = round2(updated.balance || 0);
+    const previousBalance = round2(newBalance - delta);
+    const target = updated;
 
     const actorLabel = getActorLabel(actor);
     const finalDescription =
@@ -283,12 +289,13 @@ export async function mirrorOperatorWalletForPlayerAdjust({
     if (!Number.isFinite(numAmount) || numAmount <= 0) return null;
     if (type !== 'credit' && type !== 'debit') return null;
 
-    const operator = await Admin.findById(operatorAdminId)
+    const existingOp = await Admin.findById(operatorAdminId)
         .select('username role balance status')
-        .session(session);
-    if (!operator || !isBookiePanelRole(operator) || operator.status !== 'active') {
+        .session(session)
+        .lean();
+    if (!existingOp || !isBookiePanelRole(existingOp) || existingOp.status !== 'active') {
         const err = new Error(
-            operator?.role === 'super_bookie'
+            existingOp?.role === 'super_bookie'
                 ? 'Bookie wallet account not found'
                 : 'SuperBookie account not found',
         );
@@ -296,46 +303,57 @@ export async function mirrorOperatorWalletForPlayerAdjust({
         throw err;
     }
 
-    const operatorBal = round2(operator.balance || 0);
+    const delta = type === 'credit' ? -numAmount : numAmount;
+    const updateOpts = session ? { new: true, session } : { new: true };
+    const updatedOp = await Admin.findOneAndUpdate(
+        {
+            _id: operatorAdminId,
+            status: 'active',
+            ...(type === 'credit' ? { balance: { $gte: numAmount } } : {}),
+        },
+        { $inc: { balance: delta } },
+        updateOpts,
+    ).select('username role balance').lean();
+
+    if (!updatedOp) {
+        const err = new Error(
+            existingOp.role === 'super_bookie'
+                ? 'Insufficient Bookie wallet balance'
+                : 'Insufficient SuperBookie wallet balance',
+        );
+        err.status = 400;
+        throw err;
+    }
+
+    const newOpBalance = round2(updatedOp.balance || 0);
+    const operatorBal = round2(newOpBalance - delta);
     const playerLabel = playerUsername ? `"${playerUsername}"` : 'player';
 
     if (type === 'credit') {
-        if (operatorBal < numAmount) {
-            const err = new Error(
-                operator.role === 'super_bookie'
-                    ? 'Insufficient Bookie wallet balance'
-                    : 'Insufficient SuperBookie wallet balance',
-            );
-            err.status = 400;
-            throw err;
-        }
-        operator.balance = round2(operatorBal - numAmount);
         await recordBookieWalletTransaction({
-            adminId: operator._id,
+            adminId: updatedOp._id,
             direction: 'debit',
             type: 'wallet_credit_player',
             amount: numAmount,
-            balanceAfter: operator.balance,
+            balanceAfter: newOpBalance,
             description: `Fund added to player ${playerLabel}`,
             meta: { performedBy: String(actor?._id || '') },
             session,
         });
     } else {
-        operator.balance = round2(operatorBal + numAmount);
         await recordBookieWalletTransaction({
-            adminId: operator._id,
+            adminId: updatedOp._id,
             direction: 'credit',
             type: 'wallet_debit_player',
             amount: numAmount,
-            balanceAfter: operator.balance,
+            balanceAfter: newOpBalance,
             description: `Fund recovered from player ${playerLabel}`,
             meta: { performedBy: String(actor?._id || '') },
             session,
         });
     }
 
-    await operator.save(session ? { session } : undefined);
-    return { balance: operator.balance, previousBalance: operatorBal };
+    return { balance: newOpBalance, previousBalance: operatorBal };
 }
 
 /** @deprecated Use mirrorOperatorWalletForPlayerAdjust */
@@ -376,19 +394,26 @@ export async function deductOperatorWalletForPlayerWithdrawal({
         throw err;
     }
 
-    const operator = await Admin.findById(operatorAdminId)
+    const existingOp = await Admin.findById(operatorAdminId)
         .select('username role balance status')
-        .session(session);
-    if (!operator || !isBookiePanelRole(operator) || operator.status !== 'active') {
+        .session(session)
+        .lean();
+    if (!existingOp || !isBookiePanelRole(existingOp) || existingOp.status !== 'active') {
         const err = new Error('Operator wallet account not found');
         err.status = 404;
         throw err;
     }
 
-    const currentBalance = round2(operator.balance || 0);
-    if (currentBalance < numAmount) {
+    const updateOpts = session ? { new: true, session } : { new: true };
+    const updatedOp = await Admin.findOneAndUpdate(
+        { _id: operatorAdminId, status: 'active', balance: { $gte: numAmount } },
+        { $inc: { balance: -numAmount } },
+        updateOpts,
+    ).select('username role balance').lean();
+
+    if (!updatedOp) {
         const err = new Error(
-            operator.role === 'super_bookie'
+            existingOp.role === 'super_bookie'
                 ? 'Insufficient Bookie wallet balance'
                 : 'Insufficient SuperBookie wallet balance',
         );
@@ -396,26 +421,26 @@ export async function deductOperatorWalletForPlayerWithdrawal({
         throw err;
     }
 
-    operator.balance = round2(currentBalance - numAmount);
+    const newBalance = round2(updatedOp.balance || 0);
+    const currentBalance = round2(newBalance + numAmount);
     const playerLabel = playerUsername ? `"${playerUsername}"` : 'player';
     await recordBookieWalletTransaction({
-        adminId: operator._id,
+        adminId: updatedOp._id,
         direction: 'debit',
         type: 'player_withdrawal',
         amount: numAmount,
-        balanceAfter: operator.balance,
+        balanceAfter: newBalance,
         description: `Player withdrawal approved — ${playerLabel}`,
         referenceId: String(paymentId || ''),
         meta: { performedBy: String(actor?._id || '') },
         session,
     });
-    await operator.save(session ? { session } : undefined);
 
     return {
-        adminId: operator._id,
-        username: operator.username,
-        role: operator.role,
-        balance: operator.balance,
+        adminId: updatedOp._id,
+        username: updatedOp.username,
+        role: updatedOp.role,
+        balance: newBalance,
         previousBalance: currentBalance,
         amount: numAmount,
     };

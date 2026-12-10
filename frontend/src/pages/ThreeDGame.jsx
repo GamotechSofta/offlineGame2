@@ -1548,7 +1548,6 @@ const ThreeDGame = () => {
     const perSlotSaveMeta = [];
     try {
       for (const slotStartIso of targetSlots) {
-        // eslint-disable-next-line no-await-in-loop
         const saved = await postQuizBetsBatch(rounds, '3d', { slotStartIso });
         const b = Number(saved?.data?.balance);
         if (Number.isFinite(b)) backendBalance = b;
@@ -1877,7 +1876,6 @@ const ThreeDGame = () => {
             throw new Error('Running slot bets not found. Please refresh and try again.');
           }
           for (const row of cancellableRows) {
-            // eslint-disable-next-line no-await-in-loop
             const cancelledRow = await cancelMyQuizBet(row.id, '3d');
             const b = Number(cancelledRow?.data?.balance);
             if (Number.isFinite(b)) backendBalance = b;

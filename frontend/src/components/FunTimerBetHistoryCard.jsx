@@ -1,7 +1,4 @@
-import React from 'react';
-
-const NAVY = '#1B3150';
-const GOLD = '#f3b61b';
+import React, { useState } from 'react';
 
 const shortBetId = (id) => {
   const s = (id ?? '').toString().trim();
@@ -12,36 +9,12 @@ const shortBetId = (id) => {
 const formatCurrency = (n) => {
   const v = Number(n);
   if (!Number.isFinite(v) || v < 0) return '—';
-  return `₹${v.toLocaleString('en-IN')}`;
-};
-
-const getStatusMeta = (status) => {
-  const s = String(status || '').toLowerCase();
-  if (s === 'won' || s === 'win') {
-    return {
-      label: 'Won',
-      tone: 'text-green-700 border-green-500 bg-green-50',
-      cardTone: 'bg-green-50 border-green-600/45',
-    };
-  }
-  if (s === 'lost' || s === 'loss' || s === 'lose') {
-    return {
-      label: 'Lost',
-      tone: 'text-red-700 border-red-500 bg-red-50',
-      cardTone: 'bg-red-50 border-red-600/45',
-    };
-  }
-  return {
-    label: 'Pending',
-    tone: 'text-amber-700 border-amber-400 bg-amber-50',
-    cardTone: 'bg-white border-gray-200',
-  };
+  return `₹${Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
 };
 
 const FunTimerBetHistoryCard = ({
   index,
   betId,
-  userName,
   betNumber,
   betAmount,
   winAmount,
@@ -49,114 +22,100 @@ const FunTimerBetHistoryCard = ({
   timeFormatted,
 }) => {
   const sid = shortBetId(betId);
-  const status = getStatusMeta(statusLabel);
-  const normalizedWinAmount = Number.isFinite(Number(winAmount)) ? Number(winAmount) : 0;
-  const isWon = status.label === 'Won';
+  const stake = Number(betAmount) || 0;
+  const payout = Number.isFinite(Number(winAmount)) ? Number(winAmount) : 0;
+  const s = String(statusLabel || '').toLowerCase();
+  const isWon = s === 'won' || s === 'win';
+  const isLost = s === 'lost' || s === 'loss' || s === 'lose';
 
-  const handleCopyBetId = async () => {
+  const label = isWon ? 'Won' : isLost ? 'Lost' : 'Pending';
+  const statusBadge = isWon
+    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+    : isLost
+      ? 'border-rose-400/40 bg-rose-500/15 text-rose-300'
+      : 'border-amber-400/40 bg-amber-500/15 text-amber-300';
+
+  const cardSurface = isWon
+    ? 'border-emerald-500/35 bg-[#121722] hover:border-emerald-400/60'
+    : isLost
+      ? 'border-rose-500/30 bg-[#121722] hover:border-rose-400/55'
+      : 'border-white/10 bg-[#121722] hover:border-amber-400/45';
+
+  const net = payout - stake;
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
     const value = String(betId || '').trim();
     if (!value) return;
     try {
-      if (navigator?.clipboard?.writeText) {
-        await navigator.clipboard.writeText(value);
-        return;
-      }
+      await navigator.clipboard?.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
     } catch {
-      // Fallback below
-    }
-    try {
-      const ta = document.createElement('textarea');
-      ta.value = value;
-      ta.setAttribute('readonly', 'true');
-      ta.style.position = 'absolute';
-      ta.style.left = '-9999px';
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-    } catch {
-      // No-op if copy is blocked.
+      // ignore
     }
   };
 
   return (
-    <div className={`h-full rounded-xl border-2 p-3 sm:p-3.5 text-gray-800 ${status.cardTone}`}>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <span className="text-[11px] font-medium text-gray-500 sm:text-xs">#{index}</span>
-        <span
-          className="rounded-md border-2 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide sm:text-[11px]"
-          style={{ color: NAVY, borderColor: GOLD, backgroundColor: `${GOLD}18` }}
+    <article className={`flex h-full flex-col justify-between rounded-2xl border p-3.5 sm:p-4 text-white transition-all duration-200 shadow-[0_8px_24px_rgba(0,0,0,0.35)] ${cardSurface}`}>
+      <div>
+        <div className="mb-2.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-[11px] font-bold text-slate-500 tabular-nums">#{index}</span>
+            <span className="rounded-md border border-emerald-400/35 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300">
+              FUNTIMER
+            </span>
+          </div>
+          <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${statusBadge}`}>
+            {label}
+          </span>
+        </div>
+
+        <div className="mb-3 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h4 className="truncate text-sm sm:text-base font-extrabold uppercase tracking-wide text-white">FunTimer</h4>
+            <p className="mt-0.5 text-xs font-medium text-slate-400">Timer Round</p>
+          </div>
+          {betNumber ? (
+            <div className="shrink-0 rounded-xl border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-right">
+              <div className="text-[9px] font-bold uppercase tracking-wider text-amber-300/80">Pick</div>
+              <div className="text-sm font-extrabold tabular-nums text-amber-300">{betNumber}</div>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="grid grid-cols-3 gap-2 rounded-xl border border-white/[0.07] bg-[#0b0e14] p-2.5 text-center">
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Stake</div>
+            <div className="mt-0.5 text-xs sm:text-sm font-bold tabular-nums text-white">{formatCurrency(stake)}</div>
+          </div>
+          <div className="border-x border-white/[0.07]">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Payout</div>
+            <div className={`mt-0.5 text-xs sm:text-sm font-bold tabular-nums ${payout > 0 ? 'text-emerald-400' : 'text-slate-500'}`}>
+              {payout > 0 ? formatCurrency(payout) : '—'}
+            </div>
+          </div>
+          <div>
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Net</div>
+            <div className={`mt-0.5 text-xs sm:text-sm font-bold tabular-nums ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+              {net >= 0 ? `+${formatCurrency(net)}` : `-${formatCurrency(Math.abs(net))}`}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/[0.07] pt-2.5 text-[11px] text-slate-400">
+        <span className="truncate tabular-nums">{timeFormatted || '—'}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          className="!min-h-0 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[10px] text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-amber-300"
+          title={betId}
         >
-          GAME
-        </span>
+          <span>{copied ? 'Copied' : `#${sid}`}</span>
+        </button>
       </div>
-
-      {userName ? (
-        <div className="mb-2 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
-          <span className="shrink-0 text-gray-500">User</span>
-          <span className="min-w-0 truncate text-right font-semibold uppercase text-gray-800" title={userName}>
-            {userName}
-          </span>
-        </div>
-      ) : null}
-
-      <div className="mb-2 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
-        <span className="shrink-0 text-gray-500">Bet ID</span>
-        <div className="flex min-w-0 items-center justify-end gap-1.5">
-          <span className="min-w-0 truncate font-mono text-gray-800" title={betId}>
-            {sid}
-          </span>
-          {!!betId && (
-            <button
-              type="button"
-              onClick={handleCopyBetId}
-              className="shrink-0 rounded p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-[#1B3150]"
-              aria-label="Copy Bet ID"
-              title="Copy"
-            >
-              <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 16H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2M10 20h8a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2z" />
-              </svg>
-            </button>
-          )}
-        </div>
-      </div>
-
-      <div className="mb-2 truncate text-sm font-extrabold uppercase tracking-wide sm:text-base" style={{ color: NAVY }}>
-        FunTimer
-      </div>
-
-      <div className="space-y-1 text-[11px] sm:text-xs">
-        <div className="flex justify-between gap-3">
-          <span className="shrink-0 text-gray-500">Game</span>
-          <span className="text-right font-medium text-gray-800">game - FunTimer</span>
-        </div>
-
-        <div className="flex justify-between gap-3">
-          <span className="shrink-0 text-gray-500">Total Play</span>
-          <span className="text-right font-semibold tabular-nums text-gray-900">{formatCurrency(betAmount)}</span>
-        </div>
-
-        <div className="flex justify-between gap-3">
-          <span className="shrink-0 text-gray-500">Payout</span>
-          <span className={`text-right font-semibold tabular-nums ${isWon ? 'text-green-600' : 'text-gray-500'}`}>
-            {formatCurrency(normalizedWinAmount)}
-          </span>
-        </div>
-
-        <div className="flex justify-between gap-3">
-          <span className="shrink-0 text-gray-500">Status</span>
-          <span className={`rounded-md border px-2 py-0.5 text-right text-[11px] font-semibold sm:text-xs ${status.tone}`}>
-            {status.label}
-          </span>
-        </div>
-
-        <div className="flex justify-between gap-3">
-          <span className="shrink-0 text-gray-500">Time</span>
-          <span className="text-right leading-snug text-gray-600">{timeFormatted || ''}</span>
-        </div>
-      </div>
-    </div>
+    </article>
   );
 };
 

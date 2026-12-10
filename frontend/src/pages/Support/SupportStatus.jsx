@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL, fetchWithAuth } from '../../config/api';
 
@@ -9,12 +9,12 @@ const statusLabel = (status) => {
 
 const statusClass = (status) => {
   const map = {
-    open: 'bg-[#1B3150]/10 text-[#1B3150] border-2 border-[#1B3150]/30',
-    'in-progress': 'bg-amber-50 text-amber-700 border-2 border-amber-200',
-    resolved: 'bg-green-100 text-green-700 border-2 border-green-300',
-    closed: 'bg-gray-100 text-gray-600 border-2 border-gray-300',
+    open: 'bg-sky-500/15 text-sky-300 border border-sky-500/30',
+    'in-progress': 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+    resolved: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30',
+    closed: 'bg-white/10 text-slate-300 border border-white/15',
   };
-  return map[status] || 'bg-gray-100 text-gray-600 border-2 border-gray-300';
+  return map[status] || 'bg-white/10 text-slate-300 border border-white/15';
 };
 
 const SupportStatus = () => {
@@ -25,7 +25,7 @@ const SupportStatus = () => {
 
   const userId = user?._id || user?.id;
 
-  const fetchMyTickets = async () => {
+  const fetchMyTickets = useCallback(async () => {
     if (!userId) return;
     setTicketsLoading(true);
     try {
@@ -33,27 +33,31 @@ const SupportStatus = () => {
       if (res.status === 401) return;
       const data = await res.json();
       if (data.success) setMyTickets(data.data || []);
-    } catch (_) {
+    } catch {
       setMyTickets([]);
     } finally {
       setTicketsLoading(false);
     }
-  };
+  }, [userId]);
 
   useEffect(() => {
     const raw = localStorage.getItem('user');
     if (raw) {
       try {
         setUser(JSON.parse(raw));
-      } catch (_) {
+      } catch {
         setUser(null);
       }
     } else {
       setUser(null);
     }
     const onUserChange = () => {
-      const r = localStorage.getItem('user');
-      setUser(r ? JSON.parse(r) : null);
+      try {
+        const r = localStorage.getItem('user');
+        setUser(r ? JSON.parse(r) : null);
+      } catch {
+        setUser(null);
+      }
     };
     window.addEventListener('userLogin', onUserChange);
     window.addEventListener('userLogout', onUserChange);
@@ -66,59 +70,73 @@ const SupportStatus = () => {
   useEffect(() => {
     if (userId) fetchMyTickets();
     else setMyTickets([]);
-  }, [userId]);
+  }, [userId, fetchMyTickets]);
 
   return (
-    <div className="min-h-screen bg-gray-100 text-gray-800 px-3 sm:px-6 md:px-8 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
-      <div className="w-full max-w-xl mx-auto">
-        <div className="flex items-center gap-3 pt-4 pb-3">
+    <div className="min-h-screen bg-[#0d1017] text-white px-3 sm:px-5 pt-2.5 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
+      <div className="w-full max-w-4xl mx-auto space-y-3">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/support')}
+              className="!min-h-0 w-9 h-9 rounded-full bg-[#121722] border border-white/15 flex items-center justify-center text-white hover:border-amber-400/50 active:scale-95 transition"
+              aria-label="Back"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+            </button>
+            <div>
+              <h1 className="text-base sm:text-xl font-extrabold text-white">Support Tickets</h1>
+              <p className="text-xs text-slate-400">Status and replies for your submitted tickets</p>
+            </div>
+          </div>
+
           <button
             type="button"
-            onClick={() => navigate('/support')}
-            className="p-1.5 min-w-[36px] min-h-[36px] flex items-center justify-center text-gray-800 hover:opacity-80 active:scale-95 transition touch-manipulation"
-            aria-label="Back"
+            onClick={() => navigate('/support/new')}
+            className="!min-h-0 rounded-xl bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
           >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
+            + New Ticket
           </button>
-          <h1 className="text-xl sm:text-2xl font-semibold text-[#1B3150]">Check problem status</h1>
         </div>
-        <p className="text-gray-600 text-sm sm:text-base mb-6">See status and reply for your submitted tickets.</p>
 
         {!userId ? (
-          <div className="p-4 bg-white border-2 border-gray-200 rounded-2xl text-gray-600 text-center shadow-sm">
+          <div className="rounded-xl border border-white/10 bg-[#121722] py-8 text-center text-xs text-slate-400">
             Please login to see your ticket status.
           </div>
         ) : ticketsLoading ? (
-          <p className="text-gray-600 text-sm">Loading...</p>
+          <div className="rounded-xl border border-white/10 bg-[#121722] py-8 text-center text-xs text-slate-400">
+            Loading tickets...
+          </div>
         ) : myTickets.length === 0 ? (
-          <div className="bg-white border-2 border-gray-200 rounded-2xl p-6 text-center text-gray-600 text-sm shadow-sm">
+          <div className="rounded-xl border border-white/10 bg-[#121722] py-8 text-center text-xs text-slate-400">
             No tickets yet. Raise a help ticket from Help Desk.
           </div>
         ) : (
-          <div className="space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
             {myTickets.map((t) => (
               <div
                 key={t._id}
-                className="bg-white rounded-2xl border-2 border-gray-200 p-4 shadow-sm hover:border-[#1B3150] hover:shadow-md transition-shadow"
+                className="bg-[#121722] rounded-xl border border-white/10 p-3.5 hover:border-amber-400/40 transition"
               >
                 <div className="flex justify-between items-start gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-gray-800 truncate">{t.subject}</p>
-                    <p className="text-xs text-gray-500 mt-0.5">
+                    <p className="text-xs sm:text-sm font-bold text-white truncate">{t.subject}</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
                       {t.createdAt ? new Date(t.createdAt).toLocaleString() : ''}
                     </p>
                   </div>
-                  <span className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium ${statusClass(t.status)}`}>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold ${statusClass(t.status)}`}>
                     {statusLabel(t.status)}
                   </span>
                 </div>
-                <p className="text-sm text-gray-600 mt-2 line-clamp-3">{t.description}</p>
+                <p className="text-xs text-slate-300 mt-2 line-clamp-3">{t.description}</p>
                 {t.adminResponse && (
-                  <div className="mt-3 pt-3 border-t border-gray-200">
-                    <p className="text-xs text-gray-500 mb-1">Response from support</p>
-                    <p className="text-sm text-gray-600 whitespace-pre-wrap">{t.adminResponse}</p>
+                  <div className="mt-2.5 pt-2.5 border-t border-white/[0.08]">
+                    <p className="text-[11px] text-amber-400 font-bold mb-0.5">Support Reply</p>
+                    <p className="text-xs text-slate-200 whitespace-pre-wrap">{t.adminResponse}</p>
                   </div>
                 )}
               </div>

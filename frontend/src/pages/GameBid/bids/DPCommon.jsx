@@ -198,16 +198,16 @@ const DPCommon = ({ market, title }) => {
             setSelectedDate={handleDateChange}
             hideFooter
             walletBalance={walletBefore}
-            contentPaddingClass="pb-24"
+            contentPaddingClass="pb-[calc(8.5rem+env(safe-area-inset-bottom,0px))] md:pb-8"
         >
             <div className="p-3 sm:p-4 pb-24 md:pb-6 sm:pb-8 min-h-0">
                 {warning && (
-                    <div className="fixed top-16 sm:top-20 left-1/2 transform -translate-x-1/2 z-50 bg-white border border-green-200 text-green-600 rounded-lg px-3 py-2.5 text-xs sm:text-sm font-medium shadow-xl max-w-[calc(100%-2rem)] sm:max-w-md backdrop-blur-sm">
+                    <div className="fixed top-[calc(var(--app-header-height,56px)+10px)] left-1/2 -translate-x-1/2 z-[60] bg-[#121722] border border-emerald-500/30 text-emerald-400 rounded-lg px-3 py-2.5 text-xs sm:text-sm font-medium shadow-xl max-w-[calc(100%-2rem)] sm:max-w-md backdrop-blur-sm">
                         {warning}
                     </div>
                 )}
 
-                <div className="mb-3 text-gray-600 text-xs">
+                <div className="mb-3 text-slate-400 text-xs">
                     Enter a single digit (0-9) and points — panna list will generate automatically. Double Patti only (e.g. 112,
                     200, 344).
                 </div>
@@ -215,7 +215,7 @@ const DPCommon = ({ market, title }) => {
                 <div className="flex flex-col md:flex-row gap-4 sm:gap-5 items-stretch md:items-start">
                     <div className="flex flex-col gap-3 w-full md:w-1/2 shrink-0 min-w-0">
                         <div>
-                            <label className="block text-xs sm:text-sm font-semibold text-gray-600 mb-1.5">
+                            <label className="block text-xs sm:text-sm font-semibold text-slate-400 mb-1.5">
                                 Enter Digit (0-9)
                             </label>
                             <input
@@ -223,58 +223,58 @@ const DPCommon = ({ market, title }) => {
                                 value={digitInput}
                                 onChange={(e) => setDigitInput((e.target.value ?? '').replace(/\D/g, '').slice(0, 1))}
                                 placeholder="e.g. 2"
-                                className="w-full min-h-[44px] h-11 sm:h-12 bg-white border border-gray-300 rounded-lg px-3 text-sm sm:text-base font-semibold text-gray-800"
+                                className="w-full min-h-[44px] h-11 sm:h-12 bg-[#121722] border border-white/15 rounded-lg px-3 text-sm sm:text-base font-semibold text-white"
                             />
                         </div>
                         <div>
-                            <label className="block text-xs sm:text-sm font-semibold text-gray-600 mb-1.5">Enter Points</label>
+                            <label className="block text-xs sm:text-sm font-semibold text-slate-400 mb-1.5">Enter Points</label>
                             <input
                                 type="text"
                                 inputMode="numeric"
                                 value={pointsInput}
                                 onChange={(e) => setPointsInput((e.target.value ?? '').replace(/\D/g, '').slice(0, 6))}
                                 placeholder="Points"
-                                className="w-full min-h-[44px] h-11 sm:h-12 bg-white border border-gray-300 rounded-lg px-3 text-sm sm:text-base font-semibold text-gray-800"
+                                className="w-full min-h-[44px] h-11 sm:h-12 bg-[#121722] border border-white/15 rounded-lg px-3 text-sm sm:text-base font-semibold text-white"
                             />
                         </div>
                         <button
                             type="button"
                             onClick={clearLocal}
-                            className="w-full min-h-[48px] py-3.5 rounded-lg border-2 border-[#1B3150]/30 text-[#1B3150] bg-white font-bold text-base hover:bg-[#1B3150]/5 active:scale-[0.98] transition-all"
+                            className="w-full min-h-[48px] py-3.5 rounded-lg border-2 border-amber-400/30 text-amber-400 bg-[#121722] font-bold text-base hover:bg-amber-500/10 active:scale-[0.98] transition-all"
                         >
                             Clear
                         </button>
                     </div>
 
-                    <div className="w-full md:w-1/2 flex-1 min-w-0 rounded-lg border border-gray-200 overflow-hidden flex flex-col min-h-[200px] sm:min-h-[260px] bg-white">
-                        <div className="grid grid-cols-[72px_1fr_48px] gap-2 bg-[#1B3150] text-white font-bold text-xs sm:text-sm py-2.5 px-2 sm:px-3">
+                    <div className="w-full md:w-1/2 flex-1 min-w-0 rounded-lg border border-white/10 overflow-hidden flex flex-col min-h-[200px] sm:min-h-[260px] bg-[#121722]">
+                        <div className="grid grid-cols-[72px_1fr_48px] gap-2 bg-amber-500 text-slate-950 font-bold text-xs sm:text-sm py-2.5 px-2 sm:px-3">
                             <div className="text-center">Pana</div>
                             <div className="text-center">Point</div>
                             <div className="text-center">Delete</div>
                         </div>
-                        <div className="max-h-[240px] sm:max-h-[280px] overflow-y-auto flex-1 bg-white">
+                        <div className="max-h-[240px] sm:max-h-[280px] overflow-y-auto flex-1 bg-[#121722]">
                             {generatedRows.length === 0 ? (
-                                <div className="py-6 text-center text-gray-400 text-sm">Enter digit and points to generate</div>
+                                <div className="py-6 text-center text-slate-500 text-sm">Enter digit and points to generate</div>
                             ) : (
                                 generatedRows.map((row) => (
                                     <div
                                         key={row.id}
-                                        className="grid grid-cols-[72px_1fr_48px] gap-2 items-center py-2.5 px-2 sm:px-3 border-b border-gray-200 min-h-[44px]"
+                                        className="grid grid-cols-[72px_1fr_48px] gap-2 items-center py-2.5 px-2 sm:px-3 border-b border-white/10 min-h-[44px]"
                                     >
-                                        <div className="text-center font-bold text-gray-800 text-sm sm:text-base">{row.pana}</div>
+                                        <div className="text-center font-bold text-white text-sm sm:text-base">{row.pana}</div>
                                         <div className="px-1 sm:px-2 min-w-0">
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
                                                 value={row.points}
                                                 onChange={(e) => updatePoint(row.id, e.target.value)}
-                                                className="w-full min-h-[40px] h-9 border border-gray-300 rounded-md px-2 text-center text-sm font-semibold text-gray-800"
+                                                className="w-full min-h-[40px] h-9 border border-white/15 rounded-md px-2 text-center text-sm font-semibold text-white"
                                             />
                                         </div>
                                         <button
                                             type="button"
                                             onClick={() => removeRow(row.id)}
-                                            className="min-h-[40px] h-9 flex items-center justify-center rounded-md bg-red-50/80 text-red-600"
+                                            className="min-h-[40px] h-9 flex items-center justify-center rounded-md bg-rose-500/15 text-rose-400"
                                             aria-label="Delete"
                                         >
                                             <svg
@@ -299,13 +299,13 @@ const DPCommon = ({ market, title }) => {
                     </div>
                 </div>
 
-                <div className="mt-3 mb-1 flex items-center gap-6 text-[#1B3150]">
+                <div className="mt-3 mb-1 flex items-center gap-6 text-amber-400">
                     <div className="text-center">
-                        <div className="text-[11px] text-gray-500">Count</div>
+                        <div className="text-[11px] text-slate-400">Count</div>
                         <div className="text-2xl leading-none font-bold">{bidsCount}</div>
                     </div>
                     <div className="text-center">
-                        <div className="text-[11px] text-gray-500">Bet Amount</div>
+                        <div className="text-[11px] text-slate-400">Bet Amount</div>
                         <div className="text-2xl leading-none font-bold">{totalPoints}</div>
                     </div>
                 </div>
@@ -314,7 +314,7 @@ const DPCommon = ({ market, title }) => {
                     <button
                         type="button"
                         onClick={clearLocal}
-                        className="px-4 py-2.5 rounded-xl text-sm font-semibold border-2 border-[#1B3150]/30 text-[#1B3150] bg-white hover:bg-[#1B3150]/5 active:scale-[0.98] transition-all"
+                        className="px-4 py-2.5 rounded-xl text-sm font-semibold border-2 border-amber-400/30 text-amber-400 bg-[#121722] hover:bg-amber-500/10 active:scale-[0.98] transition-all"
                     >
                         Clear
                     </button>
@@ -322,7 +322,7 @@ const DPCommon = ({ market, title }) => {
                         type="button"
                         onClick={openReview}
                         disabled={!bidsCount || !bettingAllowed}
-                        className={`w-full bg-[#1B3150] text-white font-bold py-3.5 min-h-[52px] rounded-lg shadow-lg hover:bg-[#152842] transition-all active:scale-[0.98] ${
+                        className={`w-full bg-amber-500 text-slate-950 font-bold py-3.5 min-h-[52px] rounded-lg shadow-lg hover:bg-amber-400 transition-all active:scale-[0.98] ${
                             !bidsCount || !bettingAllowed ? 'opacity-50 cursor-not-allowed' : ''
                         }`}
                     >

@@ -2,58 +2,53 @@ import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL, getAuthHeaders, fetchWithAuth } from '../config/api';
 
-/* ───────── Icons ───────── */
-const IconBack = () => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-  </svg>
-);
-const IconWallet = () => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 110 6h3.75A2.25 2.25 0 0021 13.5V12zm0 0V9.75a2.25 2.25 0 00-2.25-2.25h-13.5A2.25 2.25 0 003 9.75v7.5A2.25 2.25 0 005.25 19.5h13.5A2.25 2.25 0 0021 17.25V12z" />
-  </svg>
-);
-const IconCredit = () => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m0 0l6.75-6.75M12 19.5l-6.75-6.75" />
-  </svg>
-);
-const IconDebit = () => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M12 19.5V4.5m0 0L5.25 11.25M12 4.5l6.75 6.75" />
-  </svg>
-);
-const IconEmpty = () => (
-  <svg className="w-16 h-16 md:w-20 md:h-20 text-gray-400" fill="none" stroke="currentColor" strokeWidth={1} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
-  </svg>
-);
-const IconRefresh = () => (
-  <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-    <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182" />
-  </svg>
-);
-
 const formatDate = (dateStr) => {
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  try {
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  } catch {
+    return '—';
+  }
 };
 
 const formatTime = (dateStr) => {
-  const d = new Date(dateStr);
-  return d.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+  try {
+    const d = new Date(dateStr);
+    if (Number.isNaN(d.getTime())) return '—';
+    return d
+      .toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
+      .replace(/\s+/g, ' ')
+      .toUpperCase();
+  } catch {
+    return '—';
+  }
 };
 
 const formatAmount = (amount) => {
   const n = Number(amount);
   if (!Number.isFinite(n)) return '0';
-  return Math.floor(n).toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+  return Math.abs(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 };
 
 const formatPassbookDescription = (raw, type) => {
   const fallback = type === 'credit' ? 'Amount Credited' : 'Amount Debited';
   const source = String(raw || '').trim();
   if (!source) return fallback;
+
+  if (/^oreng\s+/i.test(source)) {
+    const gidMatch = source.match(/gid:([^\s)]+)/i);
+    const betMatch = source.match(/bet:([0-9.]+)/i);
+    const winMatch = source.match(/win:([0-9.]+)/i);
+    const typeMatch = source.match(/^oreng\s+([^\s(]+)/i);
+    const actionLabel = (typeMatch?.[1] || 'play').toUpperCase();
+    const parts = [`Casino ${actionLabel}`];
+    if (gidMatch?.[1]) parts.push(`Game #${gidMatch[1]}`);
+    if (betMatch?.[1] && winMatch?.[1]) {
+      parts.push(`Bet ₹${betMatch[1]} / Win ₹${winMatch[1]}`);
+    }
+    return parts.join(' - ');
+  }
 
   const roundIdMatch = source.match(/roundId=([^|]+)/i);
   const gameMatch = source.match(/game=([^|]+)/i);
@@ -73,28 +68,15 @@ const formatPassbookDescription = (raw, type) => {
   return parts.join(' - ');
 };
 
-/* ───────── Skeleton Loader ───────── */
-const SkeletonRow = () => (
-  <div className="flex items-center gap-3.5 md:gap-4 px-4 md:px-6 py-4 md:py-5 animate-pulse">
-    <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-gray-200" />
-    <div className="flex-1 space-y-2">
-      <div className="h-3.5 md:h-4 w-32 md:w-40 rounded-lg bg-gray-200" />
-      <div className="h-3 md:h-3.5 w-20 md:w-24 rounded-lg bg-gray-200" />
-    </div>
-    <div className="space-y-2 text-right">
-      <div className="h-4 md:h-5 w-16 md:w-20 rounded-lg bg-gray-200 ml-auto" />
-      <div className="h-3 md:h-3.5 w-12 md:w-16 rounded-lg bg-gray-200 ml-auto" />
-    </div>
-  </div>
-);
-
 const Passbook = () => {
-  const ITEMS_PER_PAGE = 20;
+  const ITEMS_PER_PAGE = 25;
   const navigate = useNavigate();
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [filter, setFilter] = useState('all'); // 'all' | 'credit' | 'debit'
+  const [sortBy, setSortBy] = useState('newest');
+  const [searchTerm, setSearchTerm] = useState('');
   const [balance, setBalance] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
 
@@ -104,19 +86,21 @@ const Passbook = () => {
   }, []);
 
   const fetchData = useCallback(async (isRefresh = false) => {
-    if (!user.id) return;
+    if (!user?.id && !user?._id) {
+      setLoading(false);
+      return;
+    }
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
 
     try {
       const headers = getAuthHeaders();
-      const txRes = await fetchWithAuth(`${API_BASE_URL}/wallet/my-transactions?limit=500`, { headers });
-      if (txRes.status === 401) return;
-      const balRes = await fetchWithAuth(`${API_BASE_URL}/wallet/balance`, { headers });
-      if (balRes.status === 401) return;
-      const txData = await txRes.json();
-      const balData = await balRes.json();
-
+      const [txRes, balRes] = await Promise.all([
+        fetchWithAuth(`${API_BASE_URL}/wallet/my-transactions?limit=500`, { headers }),
+        fetchWithAuth(`${API_BASE_URL}/wallet/balance`, { headers }),
+      ]);
+      if (txRes.status === 401 || balRes.status === 401) return;
+      const [txData, balData] = await Promise.all([txRes.json(), balRes.json()]);
       if (txData.success) setTransactions(txData.data || []);
       if (balData.success) setBalance(balData.data?.balance ?? 0);
     } catch (err) {
@@ -125,22 +109,9 @@ const Passbook = () => {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user.id]);
+  }, [user]);
 
   useEffect(() => { fetchData(); }, [fetchData]);
-
-  /* ── Derived data ── */
-  const filtered = useMemo(() => {
-    if (filter === 'all') return transactions;
-    const typeFilter = filter.toLowerCase();
-    return transactions.filter((t) => (t.type || '').toString().toLowerCase() === typeFilter);
-  }, [transactions, filter]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
-  const paginatedTransactions = useMemo(() => {
-    const start = (currentPage - 1) * ITEMS_PER_PAGE;
-    return filtered.slice(start, start + ITEMS_PER_PAGE);
-  }, [filtered, currentPage, ITEMS_PER_PAGE]);
 
   const stats = useMemo(() => {
     let totalCredit = 0, totalDebit = 0, creditCount = 0, debitCount = 0;
@@ -158,232 +129,269 @@ const Passbook = () => {
     return { totalCredit, totalDebit, creditCount, debitCount };
   }, [transactions]);
 
-  /* ── Group transactions by date ── */
-  const grouped = useMemo(() => {
-    const map = new Map();
-    paginatedTransactions.forEach((t) => {
-      const key = formatDate(t.createdAt);
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push(t);
+  const filtered = useMemo(() => {
+    let list = transactions;
+    if (filter !== 'all') {
+      const typeFilter = filter.toLowerCase();
+      list = list.filter((t) => (t.type || '').toString().toLowerCase() === typeFilter);
+    }
+    const q = searchTerm.trim().toLowerCase();
+    if (q) {
+      list = list.filter((t) => {
+        const formatted = formatPassbookDescription(t.description, t.type).toLowerCase();
+        return formatted.includes(q) || String(t.amount || '').includes(q);
+      });
+    }
+    const copy = [...list];
+    copy.sort((a, b) => {
+      if (sortBy === 'oldest') return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+      if (sortBy === 'highest') return (Number(b.amount) || 0) - (Number(a.amount) || 0);
+      return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
     });
-    return Array.from(map.entries());
-  }, [paginatedTransactions]);
+    return copy;
+  }, [transactions, filter, searchTerm, sortBy]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const paginatedTransactions = useMemo(() => {
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    return filtered.slice(start, start + ITEMS_PER_PAGE);
+  }, [filtered, currentPage]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [filter, transactions.length]);
-
-  const filters = [
-    { key: 'all', label: 'All', count: transactions.length },
-    { key: 'credit', label: 'Credited', count: stats.creditCount },
-    { key: 'debit', label: 'Withdrawn', count: stats.debitCount },
-  ];
+  }, [filter, searchTerm, sortBy, transactions.length]);
 
   return (
-    <div className="min-h-screen bg-white pb-[calc(6rem+env(safe-area-inset-bottom,0px))] md:pb-4">
+    <div className="min-h-screen bg-[#0d1017] text-white px-3 sm:px-5 pt-2.5 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
+      <div className="w-full max-w-6xl mx-auto space-y-3">
+        {/* Compact Header + Inline Wallet Summary */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="!min-h-0 w-9 h-9 shrink-0 rounded-full bg-[#121722] border border-white/15 flex items-center justify-center text-white hover:border-amber-400/50 active:scale-95 transition"
+              aria-label="Back"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+              </svg>
+            </button>
+            <h1 className="text-base sm:text-xl font-extrabold truncate text-white">Passbook</h1>
+          </div>
 
-      {/* ── Sticky Header ── */}
-      <div className="sticky top-0 z-40 bg-white/95 backdrop-blur-xl border-b border-gray-200 shadow-sm">
-        <div className="flex items-center gap-3 px-4 py-3 max-w-7xl mx-auto">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="w-9 h-9 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all text-gray-700"
-            aria-label="Back"
-          >
-            <IconBack />
-          </button>
-          <h2 className="text-base md:text-lg font-semibold tracking-wide flex-1 text-gray-800">Passbook</h2>
-          <button
-            type="button"
-            onClick={() => fetchData(true)}
-            disabled={refreshing}
-            className={`w-9 h-9 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center hover:bg-gray-100 active:scale-95 transition-all text-gray-700 ${refreshing ? 'animate-spin' : ''}`}
-            aria-label="Refresh"
-          >
-            <IconRefresh />
-          </button>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 md:px-6 lg:px-8 pt-4 md:pt-6 space-y-4 md:space-y-6">
-
-        {/* ── Balance Card ── */}
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-gray-50 via-white to-gray-50 border-2 border-gray-200 shadow-xl">
-          <div className="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-gray-100/50 blur-2xl" />
-          <div className="absolute -bottom-8 -left-8 w-32 h-32 rounded-full bg-gray-100/50 blur-2xl" />
-          
-          <div className="relative p-5 md:p-6">
-            <div className="flex items-center justify-between mb-4 md:mb-5">
-              <div>
-                <p className="text-gray-600 text-xs md:text-sm font-medium uppercase tracking-wider mb-1">Current Balance</p>
-                <p className="text-[#1B3150] text-3xl md:text-4xl font-extrabold tracking-tight">
-                  ₹{balance !== null ? formatAmount(balance) : '---'}
-                </p>
-              </div>
-              <div className="w-12 h-12 md:w-14 md:h-14 rounded-2xl bg-gray-50 border-2 border-gray-200 flex items-center justify-center text-[#1B3150]">
-                <IconWallet />
-              </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-[#121722] px-3 py-1.5 text-[11px] sm:text-xs">
+            <div>
+              <span className="text-slate-400">Balance </span>
+              <span className="font-extrabold tabular-nums text-amber-400">
+                ₹{balance !== null ? formatAmount(balance) : '—'}
+              </span>
             </div>
-
-            {/* Credit / Debit Summary */}
-            <div className="grid grid-cols-2 gap-3 md:gap-4">
-              <div className="rounded-2xl bg-emerald-50 border-2 border-emerald-200 p-3 md:p-4">
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-6 h-6 md:w-7 md:h-7 rounded-lg bg-emerald-100 flex items-center justify-center text-emerald-600">
-                    <svg className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4.5v15m0 0l6.75-6.75M12 19.5l-6.75-6.75" />
-                    </svg>
-                  </div>
-                  <span className="text-emerald-600 text-[10px] md:text-xs font-semibold uppercase tracking-wider">Credited</span>
-                </div>
-                <p className="text-emerald-600 text-lg md:text-xl font-bold" data-testid="passbook-credited">
-                  ₹{formatAmount(stats.totalCredit)}
-                </p>
-              </div>
-              <div className="rounded-2xl bg-red-50 border-2 border-red-200 p-3 md:p-4">
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-6 h-6 md:w-7 md:h-7 rounded-lg bg-red-100 flex items-center justify-center text-red-600">
-                    <svg className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 19.5V4.5m0 0L5.25 11.25M12 4.5l6.75 6.75" />
-                    </svg>
-                  </div>
-                  <span className="text-red-600 text-[10px] md:text-xs font-semibold uppercase tracking-wider">Withdrawn</span>
-                </div>
-                <p className="text-red-600 text-lg md:text-xl font-bold" data-testid="passbook-withdrawn">
-                  ₹{formatAmount(stats.totalDebit)}
-                </p>
-              </div>
+            <div>
+              <span className="text-slate-400">Credited </span>
+              <span className="font-bold tabular-nums text-emerald-400" data-testid="passbook-credited">
+                ₹{formatAmount(stats.totalCredit)}
+              </span>
             </div>
+            <div>
+              <span className="text-slate-400">Debited </span>
+              <span className="font-bold tabular-nums text-rose-400" data-testid="passbook-withdrawn">
+                ₹{formatAmount(stats.totalDebit)}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => fetchData(true)}
+              disabled={refreshing}
+              className={`!min-h-0 text-amber-400 hover:text-amber-300 ${refreshing ? 'animate-spin' : ''}`}
+              aria-label="Refresh"
+              title="Refresh"
+            >
+              <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182" />
+              </svg>
+            </button>
           </div>
         </div>
 
-        {/* ── Filter Tabs ── */}
-        <div className="flex gap-2 md:gap-3 overflow-x-auto scrollbar-hidden pb-1">
-          {filters.map((f) => {
-            const active = filter === f.key;
-            return (
+        {/* Single Compact Filter & Search Row */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+            <svg
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth="2"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35" />
+            </svg>
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search description or amount..."
+              className="w-full h-9 rounded-xl border border-white/10 bg-[#121722] pl-8 pr-7 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+            />
+            {searchTerm && (
               <button
-                key={f.key}
                 type="button"
-                onClick={() => setFilter(f.key)}
-                className={`flex items-center gap-1.5 px-4 md:px-5 py-2.5 md:py-3 rounded-2xl text-sm md:text-base font-semibold whitespace-nowrap transition-all active:scale-95 ${
-                  active
-                    ? 'bg-gray-100 border-2 border-gray-300 text-gray-600 shadow-sm'
-                    : 'bg-white border-2 border-gray-200 text-gray-600 hover:text-gray-600 hover:border-gray-300 hover:bg-gray-50'
-                }`}
+                onClick={() => setSearchTerm('')}
+                className="!min-h-0 absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white"
               >
-                {f.label}
-                <span className={`text-xs md:text-sm px-1.5 md:px-2 py-0.5 md:py-1 rounded-full ${
-                  active ? 'bg-[#1B3150] text-white' : 'bg-gray-100 text-gray-500'
-                }`}>
-                  {f.count}
-                </span>
+                ✕
               </button>
-            );
-          })}
-        </div>
-
-        {/* ── Transaction History ── */}
-        <div className="rounded-3xl bg-white border-2 border-gray-200 overflow-hidden shadow-sm">
-          <div className="px-5 md:px-6 pt-5 md:pt-6 pb-2 md:pb-3">
-            <h3 className="text-gray-800 font-semibold text-sm md:text-base uppercase tracking-wider">Transaction History</h3>
+            )}
           </div>
 
-          {loading ? (
-            <div className="pb-2">
-              {[...Array(6)].map((_, i) => <SkeletonRow key={i} />)}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#121722] p-0.5">
+              {[
+                { key: 'all', label: 'All', count: transactions.length },
+                { key: 'credit', label: 'Credited', count: stats.creditCount },
+                { key: 'debit', label: 'Debited', count: stats.debitCount },
+              ].map((f) => {
+                const active = filter === f.key;
+                return (
+                  <button
+                    key={f.key}
+                    type="button"
+                    onClick={() => setFilter(f.key)}
+                    className={`!min-h-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                      active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                    }`}
+                  >
+                    {f.label}{f.count > 0 ? ` ${f.count}` : ''}
+                  </button>
+                );
+              })}
             </div>
-          ) : filtered.length === 0 ? (
-            /* Empty state */
-            <div className="flex flex-col items-center justify-center py-12 md:py-16 px-4">
-              <IconEmpty />
-              <p className="text-gray-600 font-semibold mt-4 text-sm md:text-base">No transactions found</p>
-              <p className="text-gray-500 text-xs md:text-sm mt-1 text-center">
-                {filter === 'all'
-                  ? 'Your transaction history will appear here'
-                  : `No ${filter === 'credit' ? 'credit' : 'withdrawal'} transactions yet`}
-              </p>
-            </div>
-          ) : (
-            <div className="pb-2 md:pb-4">
-              {grouped.map(([date, txs]) => (
-                <div key={date}>
-                  {/* Date Header */}
-                  <div className="px-5 md:px-6 py-2 md:py-3 mt-1 bg-gray-50/50">
-                    <p className="text-gray-600 text-[10px] md:text-xs font-semibold uppercase tracking-widest">{date}</p>
-                  </div>
 
-                  {/* Transactions */}
-                  {txs.map((tx, idx) => {
-                    const isCredit = tx.type === 'credit';
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              className="h-9 rounded-xl border border-white/10 bg-[#121722] px-2.5 text-xs font-semibold text-amber-300 focus:border-amber-400 focus:outline-none"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="highest">Highest Amount</option>
+            </select>
+          </div>
+        </div>
+
+        {/* Transactions */}
+        {loading ? (
+          <div className="rounded-xl border border-white/10 bg-[#121722] py-8 text-center text-xs text-slate-400">
+            Loading passbook...
+          </div>
+        ) : paginatedTransactions.length === 0 ? (
+          <div className="rounded-xl border border-white/[0.08] bg-[#121722]/70 py-10 px-4 text-center">
+            <p className="text-sm font-bold text-white">No transactions found</p>
+            <p className="mt-1 text-xs text-slate-400">
+              {filter === 'all' ? 'Your wallet transactions will appear here.' : `No ${filter} transactions match your filter.`}
+            </p>
+          </div>
+        ) : (
+          <>
+            {/* Desktop Table */}
+            <div className="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-[#121722]">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.08] bg-[#0b0e14] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <th className="py-2.5 pl-3.5 pr-2 w-10">#</th>
+                    <th className="py-2.5 px-2.5">Date &amp; Time</th>
+                    <th className="py-2.5 px-2.5">Description</th>
+                    <th className="py-2.5 px-2.5 text-center">Type</th>
+                    <th className="py-2.5 pl-2.5 pr-3.5 text-right">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-xs">
+                  {paginatedTransactions.map((tx, idx) => {
+                    const isCredit = String(tx.type || '').toLowerCase() === 'credit';
+                    const rowNum = (currentPage - 1) * ITEMS_PER_PAGE + idx + 1;
                     return (
-                      <div
-                        key={tx._id || idx}
-                        className="flex items-center gap-3.5 md:gap-4 px-4 md:px-6 py-3.5 md:py-4 mx-2 md:mx-4 rounded-2xl hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-b-0"
-                      >
-                        {/* Icon */}
-                        <div className={`w-10 h-10 md:w-12 md:h-12 rounded-xl flex items-center justify-center shrink-0 ${
-                          isCredit
-                            ? 'bg-emerald-100 text-emerald-600 border-2 border-emerald-200'
-                            : 'bg-red-100 text-red-600 border-2 border-red-200'
-                        }`}>
-                          {isCredit ? <IconCredit /> : <IconDebit />}
-                        </div>
-
-                        {/* Info */}
-                        <div className="flex-1 min-w-0">
-                          <p className="text-gray-800 text-sm md:text-base font-medium truncate">
-                            {formatPassbookDescription(tx.description, tx.type)}
-                          </p>
-                          <p className="text-gray-500 text-xs md:text-sm mt-0.5">{formatTime(tx.createdAt)}</p>
-                        </div>
-
-                        {/* Amount */}
-                        <div className="text-right shrink-0">
-                          <p className={`text-sm md:text-base font-bold ${isCredit ? 'text-emerald-600' : 'text-red-600'}`}>
-                            {isCredit ? '+' : '-'}₹{formatAmount(tx.amount)}
-                          </p>
-                          <p className={`text-[10px] md:text-xs font-semibold uppercase tracking-wider mt-0.5 ${
-                            isCredit ? 'text-emerald-500' : 'text-red-500'
+                      <tr key={tx._id || idx} className="hover:bg-white/[0.03] transition-colors">
+                        <td className="py-2.5 pl-3.5 pr-2 font-mono text-[11px] text-slate-500 tabular-nums">{rowNum}</td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap text-slate-300 tabular-nums">
+                          {formatDate(tx.createdAt)} · <span className="text-slate-400">{formatTime(tx.createdAt)}</span>
+                        </td>
+                        <td className="py-2.5 px-2.5 font-medium text-white max-w-[420px] truncate">
+                          {formatPassbookDescription(tx.description, tx.type)}
+                        </td>
+                        <td className="py-2.5 px-2.5 text-center whitespace-nowrap">
+                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                            isCredit
+                              ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                              : 'border-rose-400/40 bg-rose-500/15 text-rose-300'
                           }`}>
                             {isCredit ? 'Credit' : 'Debit'}
-                          </p>
-                        </div>
-                      </div>
+                          </span>
+                        </td>
+                        <td className={`py-2.5 pl-2.5 pr-3.5 text-right whitespace-nowrap font-bold tabular-nums ${
+                          isCredit ? 'text-emerald-400' : 'text-rose-400'
+                        }`}>
+                          {isCredit ? '+' : '-'}₹{formatAmount(tx.amount)}
+                        </td>
+                      </tr>
                     );
                   })}
-                </div>
-              ))}
+                </tbody>
+              </table>
             </div>
-          )}
-        </div>
-        {!loading && filtered.length > 0 && totalPages > 1 && (
-          <div className="mt-4 flex items-center justify-center gap-3">
+
+            {/* Mobile Compact Rows */}
+            <div className="md:hidden divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-[#121722] overflow-hidden">
+              {paginatedTransactions.map((tx, idx) => {
+                const isCredit = String(tx.type || '').toLowerCase() === 'credit';
+                return (
+                  <div key={tx._id || idx} className="flex items-center justify-between gap-3 px-3 py-2.5">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-white truncate">
+                        {formatPassbookDescription(tx.description, tx.type)}
+                      </p>
+                      <p className="text-[11px] text-slate-400 mt-0.5 tabular-nums">
+                        {formatDate(tx.createdAt)}, {formatTime(tx.createdAt)}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      <p className={`text-xs font-extrabold tabular-nums ${isCredit ? 'text-emerald-400' : 'text-rose-400'}`}>
+                        {isCredit ? '+' : '-'}₹{formatAmount(tx.amount)}
+                      </p>
+                      <span className={`text-[9px] font-bold uppercase tracking-wider ${isCredit ? 'text-emerald-400/80' : 'text-rose-400/80'}`}>
+                        {isCredit ? 'Credit' : 'Debit'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+
+        {!loading && totalPages > 1 && (
+          <div className="flex items-center justify-center gap-3 pt-1">
             <button
               type="button"
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
               disabled={currentPage <= 1}
-              className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-[#1B3150] disabled:opacity-50"
+              className="!min-h-0 px-3 py-1.5 rounded-lg border border-white/15 bg-[#121722] text-xs font-semibold text-amber-400 disabled:opacity-40"
             >
               Prev
             </button>
-            <span className="text-sm text-gray-700">
+            <span className="text-xs text-slate-300 tabular-nums">
               Page {currentPage} of {totalPages}
             </span>
             <button
               type="button"
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               disabled={currentPage >= totalPages}
-              className="px-4 py-2 rounded-lg border border-gray-300 text-sm font-semibold text-[#1B3150] disabled:opacity-50"
+              className="!min-h-0 px-3 py-1.5 rounded-lg border border-white/15 bg-[#121722] text-xs font-semibold text-amber-400 disabled:opacity-40"
             >
               Next
             </button>
           </div>
         )}
-
-        {/* Bottom spacer */}
-        <div className="h-2" />
       </div>
     </div>
   );

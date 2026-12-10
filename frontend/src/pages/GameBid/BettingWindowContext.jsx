@@ -56,29 +56,29 @@ function MarketClosedModal({ market, allowed }) {
             aria-modal="true"
             aria-labelledby="market-closed-title"
         >
-            <div className="relative w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden">
+            <div className="relative w-full max-w-sm rounded-2xl bg-[#121722] text-white shadow-2xl border border-white/15 overflow-hidden">
                 <button
                     type="button"
                     onClick={goHome}
-                    className="absolute top-3 right-3 p-2 rounded-full text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors"
+                    className="!min-h-0 absolute top-3 right-3 p-2 rounded-full text-slate-400 hover:text-white hover:bg-white/[0.06] transition-colors"
                     aria-label="Close"
                 >
                     <span className="text-2xl font-light leading-none">×</span>
                 </button>
                 <div className="pt-10 pb-6 px-6 text-center">
                     <div className="flex justify-center mb-4">
-                        <FaTimesCircle className="w-20 h-20 text-red-500" aria-hidden />
+                        <FaTimesCircle className="w-20 h-20 text-rose-500" aria-hidden />
                     </div>
-                    <h2 id="market-closed-title" className="text-xl font-bold text-gray-900 mb-2">
+                    <h2 id="market-closed-title" className="text-xl font-bold text-white mb-2">
                         Market is closed
                     </h2>
-                    <p className="text-sm text-gray-600 mb-6">
+                    <p className="text-sm text-slate-400 mb-6">
                         Betting for this market has ended. You will be taken to the home page.
                     </p>
                     <button
                         type="button"
                         onClick={goHome}
-                        className="w-full py-3 rounded-xl bg-[#1B3150] text-white font-semibold text-base hover:bg-[#152842] transition-colors"
+                        className="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-base hover:bg-amber-400 transition-colors"
                     >
                         OK
                     </button>

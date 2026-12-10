@@ -60,7 +60,7 @@
 .blink-caret {
   display: inline-block;
   animation: caret-blink 0.9s steps(1, end) infinite;
-  color: #111;
+  color: #f59e0b;
   font-weight: 700;
 }
 
@@ -271,7 +271,7 @@ input[type="number"] {
 }
 
 .custom-scrollbar::-webkit-scrollbar-track {
-  background: #f3f4f6;
+  background: #121722;
   border-radius: 3px;
 }
 
@@ -301,6 +301,7 @@ html {
   -webkit-text-size-adjust: 100%;
   overflow-x: hidden;
   background: #0d1017;
+  color-scheme: dark;
   height: 100%;
 }
 
@@ -311,7 +312,7 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0);
   background: #0d1017;
   position: relative;
-  color: #1f2937;
+  color: #f8fafc;
   overscroll-behavior-x: none;
 }
 
@@ -327,13 +328,15 @@ body {
   overflow-x: hidden;
 }
 
-/* Prevent media overflow across all pages */
-img,
-video,
-canvas,
-svg {
-  max-width: 100%;
-  height: auto;
+/* Prevent media overflow across all pages without overriding Tailwind utility heights */
+@layer base {
+  img,
+  video,
+  canvas,
+  svg {
+    max-width: 100%;
+    height: auto;
+  }
 }
 
 /* Safer box sizing for narrow iPhone widths */

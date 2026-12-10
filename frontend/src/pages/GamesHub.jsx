@@ -33,6 +33,7 @@ const GamesHub = () => {
   const [coreGames, setCoreGames] = useState([]);
   const [casinoGames, setCasinoGames] = useState([]);
   const [selectedProvider, setSelectedProvider] = useState('all');
+  const [visibleLimit, setVisibleLimit] = useState(24);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [launchError, setLaunchError] = useState('');
@@ -158,7 +159,9 @@ const GamesHub = () => {
         try {
           sessionStorage.setItem(`${GAME_LAUNCH_URL_KEY_PREFIX}${gameCode}`, launchUrl);
           sessionStorage.setItem(`${GAME_LAUNCH_NAME_KEY_PREFIX}${gameCode}`, gameName);
-        } catch (_) {}
+        } catch {
+          // ignore storage error
+        }
         navigate(`/games/play/${codeForRoute}`, {
           state: { launchUrl, gameName },
         });
@@ -174,7 +177,7 @@ const GamesHub = () => {
 
   useEffect(() => {
     loadGames();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const casinoProviders = Array.from(
     new Set(casinoGames.map((g) => String(g.provider || '').trim()).filter(Boolean))
@@ -186,6 +189,8 @@ const GamesHub = () => {
       : casinoGames.filter(
           (g) => String(g.provider || '').trim().toLowerCase() === selectedProvider.toLowerCase()
         );
+
+  const visibleCasinoGames = filteredCasinoGames.slice(0, visibleLimit);
 
   const renderGameCard = (game, index) => {
     const theme = CARD_THEMES[index % CARD_THEMES.length];
@@ -234,20 +239,20 @@ const GamesHub = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white px-2 sm:px-4 pt-2 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] text-slate-900">
-      <div className="w-full space-y-6">
+    <div className="min-h-screen bg-[#0d1017] px-3 sm:px-6 md:px-8 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] text-white">
+      <div className="mx-auto w-full max-w-6xl space-y-6">
         <div>
           <div className="mb-3">
-            <h1 className="text-xl font-bold tracking-tight text-slate-900">Games</h1>
-            <p className="mt-0.5 text-[11px] text-slate-500">Choose a game and start playing.</p>
+            <h1 className="text-xl font-bold tracking-tight text-white">Games</h1>
+            <p className="mt-0.5 text-xs text-slate-400">Choose a game and start playing.</p>
           </div>
           {launchError && (
-            <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+            <div className="mb-3 flex items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300">
               <span>{launchError}</span>
               <button
                 type="button"
                 onClick={() => setLaunchError('')}
-                className="shrink-0 rounded px-1.5 py-0.5 text-red-600 hover:bg-red-100"
+                className="!min-h-0 shrink-0 rounded px-1.5 py-0.5 text-rose-300 hover:bg-rose-500/20"
                 aria-label="Dismiss error"
               >
                 ✕
@@ -255,16 +260,16 @@ const GamesHub = () => {
             </div>
           )}
           {loading && (
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
               {[...Array(6)].map((_, idx) => (
                 <div
                   key={`skeleton-${idx}`}
-                  className="animate-pulse overflow-hidden rounded-2xl border border-white/10 bg-slate-900"
+                  className="animate-pulse overflow-hidden rounded-2xl border border-white/10 bg-[#121722]"
                 >
-                  <div className="h-24 bg-slate-800" />
+                  <div className="h-24 bg-[#1a2234]" />
                   <div className="px-2 py-2">
-                    <div className="h-3 w-2/5 rounded bg-slate-700" />
-                    <div className="mt-1.5 h-2.5 w-1/4 rounded bg-slate-800" />
+                    <div className="h-3 w-2/5 rounded bg-[#232d42]" />
+                    <div className="mt-1.5 h-2.5 w-1/4 rounded bg-[#1a2234]" />
                   </div>
                 </div>
               ))}
@@ -272,19 +277,19 @@ const GamesHub = () => {
           )}
 
           {!loading && error && (
-            <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-6 text-center text-sm font-medium text-red-600">
+            <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-6 text-center text-sm font-medium text-rose-300">
               {error}
             </div>
           )}
 
           {!loading && !error && coreGames.length === 0 && casinoGames.length === 0 && (
-            <div className="rounded-2xl border border-white/10 bg-slate-900 px-4 py-6 text-center text-sm font-medium text-slate-300">
+            <div className="rounded-2xl border border-white/10 bg-[#121722] px-4 py-6 text-center text-sm font-medium text-slate-300">
               No games found. Add games and refresh.
             </div>
           )}
 
           {!loading && !error && coreGames.length > 0 && (
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
               {coreGames.map((game, index) => renderGameCard(game, index))}
             </div>
           )}
@@ -295,14 +300,14 @@ const GamesHub = () => {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-xl font-bold tracking-tight text-slate-900">Casino</h2>
+                  <h2 className="text-xl font-bold tracking-tight text-white">Casino</h2>
                   {casinoGames.length > 0 && (
-                    <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-semibold text-white">
+                    <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-slate-950">
                       {filteredCasinoGames.length}
                     </span>
                   )}
                 </div>
-                <p className="mt-0.5 text-[11px] text-slate-500">Live casino &amp; provider games.</p>
+                <p className="mt-0.5 text-xs text-slate-400">Live casino &amp; provider games.</p>
               </div>
 
               {casinoProviders.length > 1 && (
@@ -310,10 +315,10 @@ const GamesHub = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedProvider('all')}
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    className={`!min-h-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                       selectedProvider === 'all'
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'border border-white/10 bg-[#121722] text-slate-300 hover:border-amber-400/40 hover:text-white'
                     }`}
                   >
                     All
@@ -323,10 +328,10 @@ const GamesHub = () => {
                       key={prov}
                       type="button"
                       onClick={() => setSelectedProvider(prov)}
-                      className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                      className={`!min-h-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
                         selectedProvider.toLowerCase() === prov.toLowerCase()
-                          ? 'bg-slate-900 text-white'
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                          ? 'bg-amber-500 text-slate-950'
+                          : 'border border-white/10 bg-[#121722] text-slate-300 hover:border-amber-400/40 hover:text-white'
                       }`}
                     >
                       {prettifyText(prov)}
@@ -337,11 +342,24 @@ const GamesHub = () => {
             </div>
 
             {filteredCasinoGames.length > 0 ? (
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
-                {filteredCasinoGames.map((game, index) => renderGameCard(game, index))}
-              </div>
+              <>
+                <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
+                  {visibleCasinoGames.map((game, index) => renderGameCard(game, index))}
+                </div>
+                {filteredCasinoGames.length > visibleLimit && (
+                  <div className="mt-4 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => setVisibleLimit((n) => n + 24)}
+                      className="!min-h-0 rounded-xl border border-amber-400/40 bg-[#121722] px-4 py-2 text-xs font-bold text-amber-300 hover:bg-amber-500/15 transition-colors"
+                    >
+                      Show More ({filteredCasinoGames.length - visibleLimit} remaining)
+                    </button>
+                  </div>
+                )}
+              </>
             ) : (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-6 text-center text-sm font-medium text-slate-500">
+              <div className="rounded-2xl border border-white/10 bg-[#121722] px-4 py-6 text-center text-sm font-medium text-slate-400">
                 Casino games will appear here once Oreng provider credentials are configured.
               </div>
             )}

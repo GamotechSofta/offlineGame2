@@ -108,19 +108,19 @@ const GameLaunchEmbed = () => {
 
   if (!launchUrl || !iframeSrc) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-slate-950 text-sm text-white/80">
+      <div className="flex min-h-[60vh] items-center justify-center bg-[#0d1017] text-sm text-slate-300">
         Loading…
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col bg-black">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-white/10 bg-slate-900 px-2">
+    <div className="fixed inset-0 z-[100] flex flex-col bg-[#0d1017]">
+      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-white/10 bg-[#121722] px-2">
         <button
           type="button"
           onClick={handleBack}
-          className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/10"
+          className="!min-h-0 rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-sm font-semibold text-white hover:bg-white/10"
         >
           ← Back
         </button>

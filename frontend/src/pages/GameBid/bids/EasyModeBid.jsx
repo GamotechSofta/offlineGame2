@@ -29,6 +29,7 @@ const EasyModeBid = ({
     const [inputNumber, setInputNumber] = useState('');
     const [inputPoints, setInputPoints] = useState('');
     const pointsInputRef = useRef(null);
+    const bidSeqRef = useRef(0);
     const [isReviewOpen, setIsReviewOpen] = useState(false);
     const [warning, setWarning] = useState('');
     const [matchingPanas, setMatchingPanas] = useState([]);
@@ -120,7 +121,7 @@ const EasyModeBid = ({
                 existing.points = String((Number(existing.points || 0) || 0) + pts);
             } else {
                 map.set(key, {
-                    id: b?.id ?? `${Date.now()}-${Math.random()}`,
+                    id: b?.id ?? `bid-${++bidSeqRef.current}`,
                     number: num,
                     points: String(pts),
                     type,
@@ -155,7 +156,7 @@ const EasyModeBid = ({
             return;
         }
 
-        const bid = { id: Date.now() + Math.random(), number: inputNumber.toString().trim(), points: String(pts), type: session };
+        const bid = { id: `bid-${++bidSeqRef.current}`, number: inputNumber.toString().trim(), points: String(pts), type: session };
         setBids((prev) => {
             const next = mergeBids(prev, [bid]);
             if (openReviewOnAdd) {
@@ -399,7 +400,7 @@ const EasyModeBid = ({
     const dateText = new Date().toLocaleDateString('en-GB'); // dd/mm/yyyy
     const marketTitle = market?.gameName || market?.marketName || title;
     const showInvalidNumberStyle = maxLength === 3; // Pana inputs
-    const isNumberComplete = !!inputNumber && (!!maxLength ? String(inputNumber).length === maxLength : true);
+    const isNumberComplete = !!inputNumber && (maxLength ? String(inputNumber).length === maxLength : true);
     const isNumberInvalid = showInvalidNumberStyle && isNumberComplete && !isValid(inputNumber);
 
     // Calculate total points betted for each sum (0-9) for double pana
@@ -431,8 +432,8 @@ const EasyModeBid = ({
 
     const submitBtnClass = (enabled) =>
         enabled
-            ? 'w-full bg-[#1B3150] text-white font-bold py-3.5 min-h-[48px] rounded-lg shadow-md hover:bg-[#152842] transition-all active:scale-[0.98]'
-            : 'w-full bg-gray-400 text-white font-bold py-3.5 min-h-[48px] rounded-lg shadow-md opacity-50 cursor-not-allowed';
+            ? 'w-full bg-amber-500 text-slate-950 font-bold py-3.5 min-h-[48px] rounded-lg shadow-md hover:bg-amber-400 transition-all active:scale-[0.98]'
+            : 'w-full bg-[#121722]/10 text-slate-400 font-bold py-3.5 min-h-[48px] rounded-lg shadow-md opacity-50 cursor-not-allowed';
 
     const quickPointValues = [10, 20, 30, 40, 50];
     const handleQuickPointClick = (pts) => {
@@ -460,8 +461,8 @@ const EasyModeBid = ({
                     onClick={() => setActiveTab('easy')}
                     className={`min-h-[40px] py-2 md:min-h-[44px] md:py-3 rounded-lg font-bold text-sm shadow-sm border-2 active:scale-[0.98] transition-colors ${
                         activeTab === 'easy'
-                            ? 'bg-[#1B3150] text-white border-[#1B3150]'
-                            : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
+                            ? 'bg-amber-500 text-slate-950 border-amber-400'
+                            : 'bg-[#121722] text-slate-400 border-white/15 hover:border-white/25'
                     }`}
                 >
                     EASY MODE
@@ -471,26 +472,26 @@ const EasyModeBid = ({
                     onClick={() => setActiveTab('special')}
                     className={`min-h-[40px] py-2 md:min-h-[44px] md:py-3 rounded-lg font-bold text-sm shadow-sm border-2 active:scale-[0.98] transition-colors ${
                         activeTab === 'special'
-                            ? 'bg-[#1B3150] text-white border-[#1B3150]'
-                            : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'
+                            ? 'bg-amber-500 text-slate-950 border-amber-400'
+                            : 'bg-[#121722] text-slate-400 border-white/15 hover:border-white/25'
                     }`}
                 >
                     SPECIAL MODE
                 </button>
             </div>
             <div className="grid grid-cols-2 gap-2">
-                <div className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-center">
-                    <div className="text-[11px] text-gray-600 font-medium">Count</div>
-                    <div className="text-base font-bold text-[#1B3150] leading-tight">{specialLiveStats.count}</div>
+                <div className="rounded-xl border border-white/15 bg-[#121722] px-3 py-2 text-center">
+                    <div className="text-[11px] text-slate-400 font-medium">Count</div>
+                    <div className="text-base font-bold text-amber-400 leading-tight">{specialLiveStats.count}</div>
                 </div>
-                <div className="rounded-xl border border-gray-300 bg-white px-3 py-2 text-center">
-                    <div className="text-[11px] text-gray-600 font-medium">Bet Amount</div>
-                    <div className="text-base font-bold text-[#1B3150] leading-tight">{specialLiveStats.total}</div>
+                <div className="rounded-xl border border-white/15 bg-[#121722] px-3 py-2 text-center">
+                    <div className="text-[11px] text-slate-400 font-medium">Bet Amount</div>
+                    <div className="text-base font-bold text-amber-400 leading-tight">{specialLiveStats.total}</div>
                 </div>
             </div>
             {specialModeType === 'jodi' && activeTab === 'special' && (
                 <div className="flex flex-row items-center gap-2">
-                    <label className="text-gray-700 text-xs sm:text-sm font-medium shrink-0 w-24 sm:w-28">Quick Points</label>
+                    <label className="text-slate-200 text-xs sm:text-sm font-medium shrink-0 w-24 sm:w-28">Quick Points</label>
                     <div className="flex-1 min-w-0 grid grid-cols-5 gap-1.5 sm:gap-2">
                         {quickPointValues.map((pts) => (
                             <button
@@ -502,8 +503,8 @@ const EasyModeBid = ({
                                 }}
                                 className={`py-2 min-h-[36px] rounded-lg border-2 text-xs sm:text-sm font-medium transition-colors active:scale-95 ${
                                     jodiSpecialQuickSelected === String(pts)
-                                        ? 'border-[#1B3150] bg-[#1B3150] text-white'
-                                        : 'border-gray-300 bg-white text-[#1B3150] hover:border-[#1B3150]'
+                                        ? 'border-amber-400 bg-amber-500 text-slate-950'
+                                        : 'border-white/15 bg-[#121722] text-amber-400 hover:border-amber-400'
                                 }`}
                             >
                                 {pts}
@@ -516,7 +517,7 @@ const EasyModeBid = ({
                             setSpecialInputs(Object.fromEntries(jodiNumbers.map((n) => [n, ''])));
                             setJodiSpecialQuickSelected(null);
                         }}
-                        className="px-3 sm:px-4 py-2 min-h-[36px] rounded-lg border-2 border-gray-300 bg-white text-xs sm:text-sm font-medium text-[#1B3150] hover:border-[#1B3150] active:scale-95"
+                        className="px-3 sm:px-4 py-2 min-h-[36px] rounded-lg border-2 border-white/15 bg-[#121722] text-xs sm:text-sm font-medium text-amber-400 hover:border-amber-400 active:scale-95"
                     >
                         Clear
                     </button>
@@ -527,20 +528,20 @@ const EasyModeBid = ({
 
     const bidsList = showBidsList ? (
         <>
-            <div className="grid grid-cols-4 gap-1 sm:gap-2 text-center text-[#1B3150] font-bold text-xs sm:text-sm mb-2 px-1">
+            <div className="grid grid-cols-4 gap-1 sm:gap-2 text-center text-amber-400 font-bold text-xs sm:text-sm mb-2 px-1">
                 <div>{labelKey}</div>
                 <div>Point</div>
                 <div>Type</div>
                 <div>Delete</div>
             </div>
-            <div className="h-px bg-[#1B3150] w-full mb-2"></div>
+            <div className="h-px bg-[#121722]/10 w-full mb-2"></div>
             <div className="space-y-2">
                 {bids.map((bid) => (
                     <div
                         key={bid.id}
-                        className="grid grid-cols-4 gap-1 sm:gap-2 text-center items-center py-2.5 px-2 bg-gray-50 rounded-lg border-2 border-gray-300 text-sm"
+                        className="grid grid-cols-4 gap-1 sm:gap-2 text-center items-center py-2.5 px-2 bg-[#0b0e14] rounded-lg border-2 border-white/15 text-sm"
                     >
-                        <div className="font-bold text-gray-800">
+                        <div className="font-bold text-white">
                             {maxLength === 2 && typeof bid.number === 'string' && bid.number.length === 2 ? (
                                 <span className="inline-flex items-center gap-2 justify-center">
                                     <span>{bid.number[0]}</span>
@@ -556,15 +557,15 @@ const EasyModeBid = ({
                                 inputMode="numeric"
                                 value={bid.points}
                                 onChange={(e) => handleUpdateBidPoint(bid.id, e.target.value)}
-                                className="w-full h-8 rounded-lg border border-gray-300 text-center font-bold text-[#1B3150] text-sm focus:outline-none focus:border-[#1B3150]"
+                                className="w-full h-8 rounded-lg bg-[#121722] text-white border border-white/15 text-center font-bold text-amber-400 text-sm focus:outline-none focus:border-amber-400"
                             />
                         </div>
-                        <div className="text-sm text-gray-600">{bid.type}</div>
+                        <div className="text-sm text-slate-400">{bid.type}</div>
                         <div className="flex justify-center">
                             <button
                                 type="button"
                                 onClick={() => handleDeleteBid(bid.id)}
-                                className="p-2 text-red-500 hover:text-red-600 active:scale-95"
+                                className="p-2 text-rose-400 hover:text-rose-400 active:scale-95"
                                 aria-label="Delete"
                             >
                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
@@ -665,6 +666,13 @@ const EasyModeBid = ({
             lockSessionSelect={lockSessionToOpen}
             hideSessionSelectCaret={lockSessionToOpen}
             hideFooter={!showFooterSubmit}
+            contentPaddingClass={
+                showFooterSubmit
+                    ? 'pb-[calc(13.5rem+env(safe-area-inset-bottom,0px))] md:pb-32'
+                    : showInlineSubmit
+                        ? 'pb-[calc(11.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
+                        : 'pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:pb-8'
+            }
             walletBalance={walletBefore}
             onSubmit={() => {
                 setReviewRows(bids);
@@ -679,7 +687,7 @@ const EasyModeBid = ({
             <div className="px-3 sm:px-4 py-2 sm:py-2 md:py-2 md:max-w-7xl md:mx-auto">
                 {showModeTabs && !desktopSplit && <div className="mb-2 md:mb-4">{modeHeader}</div>}
                 {warning && (
-                    <div className="fixed top-16 sm:top-20 left-1/2 transform -translate-x-1/2 z-50 bg-white border-2 border-gray-300 text-[#1B3150] rounded-lg sm:rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-medium shadow-xl max-w-[calc(100%-2rem)] sm:max-w-md">
+                    <div className="fixed top-[calc(var(--app-header-height,56px)+10px)] left-1/2 -translate-x-1/2 z-[60] bg-[#121722] border-2 border-white/15 text-amber-400 rounded-lg sm:rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm font-medium shadow-xl max-w-[calc(100%-2rem)] sm:max-w-md">
                         {warning}
                     </div>
                 )}
@@ -700,16 +708,12 @@ const EasyModeBid = ({
                                             className={`flex items-center gap-1.5 rounded-lg p-0.5 transition-all duration-200 ${
                                                 jodiSpecialQuickSelected ? 'cursor-pointer' : ''
                                             } ${
-                                                hasBet
-                                                    ? 'shadow-md bg-sky-50/80'
-                                                    : 'focus-within:bg-sky-50/40'
+                                                hasBet ? 'bg-amber-500/15 ring-1 ring-amber-400/50' : ''
                                             }`}
                                             onClick={() => applyJodiQuickToCell(num)}
                                         >
                                             <div
-                                                className={`w-10 h-9 border-0 text-white flex items-center justify-center rounded-l-md font-bold text-xs shrink-0 select-none active:opacity-90 transition-colors ${
-                                                    hasBet ? 'bg-[#0f4d8a] shadow-inner' : 'bg-[#1B3150]'
-                                                }`}
+                                                className={`w-10 h-9 border-0 flex items-center justify-center rounded-l-md font-bold text-xs shrink-0 select-none active:opacity-90 transition-colors ${hasBet ? 'bg-amber-500 text-slate-950' : 'bg-[#1a2234] text-amber-300 border border-white/10'}`}
                                             >
                                                 <span className="inline-flex items-center gap-1">
                                                     <span>{num[0]}</span>
@@ -729,8 +733,8 @@ const EasyModeBid = ({
                                                     const nextVal = e.target.value.replace(/\D/g, '').slice(0, 6);
                                                     setSpecialInputs((p) => ({ ...p, [num]: nextVal }));
                                                 }}
-                                                className={`w-full h-9 border-0 text-gray-800 placeholder-gray-400 rounded-r-md focus:outline-none focus:ring-0 px-2 text-xs font-semibold transition-colors ${
-                                                    hasBet ? 'bg-white shadow-inner' : 'bg-white'
+                                                className={`w-full h-9 border-0 text-white placeholder-slate-500 rounded-r-md focus:outline-none focus:ring-0 px-2 text-xs font-semibold transition-colors ${
+                                                    hasBet ? 'bg-[#121722] shadow-inner' : 'bg-[#121722]'
                                                 }`}
                                             />
                                         </div>
@@ -768,7 +772,7 @@ const EasyModeBid = ({
 
                                         <div className="flex flex-col gap-3 mb-4">
                                             <div className="flex flex-row items-center gap-2">
-                                                <label className="text-gray-700 text-sm font-medium shrink-0 w-28">Enter Points</label>
+                                                <label className="text-slate-200 text-sm font-medium shrink-0 w-28">Enter Points</label>
                                                 <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto] gap-2">
                                                     <input
                                                         ref={pointsInputRef}
@@ -777,26 +781,26 @@ const EasyModeBid = ({
                                                         value={inputPoints}
                                                         onChange={(e) => setInputPoints(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                                         placeholder="Points"
-                                                        className="no-spinner w-full bg-white border-2 border-gray-300 text-gray-800 placeholder-gray-400 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:ring-[#1B3150] focus:border-[#1B3150] focus:outline-none"
+                                                        className="no-spinner w-full bg-[#121722] border-2 border-white/15 text-white placeholder-slate-500 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:outline-none"
                                                     />
                                                     <button
                                                         type="button"
                                                         onClick={handleFormClear}
-                                                        className="px-4 min-h-[40px] rounded-xl border-2 border-gray-300 bg-white text-[#1B3150] text-sm font-medium hover:border-[#1B3150] active:scale-95"
+                                                        className="px-4 min-h-[40px] rounded-xl border-2 border-white/15 bg-[#121722] text-amber-400 text-sm font-medium hover:border-amber-400 active:scale-95"
                                                     >
                                                         Clear
                                                     </button>
                                                 </div>
                                             </div>
                                             <div className="flex flex-row items-center gap-2">
-                                                <label className="text-gray-700 text-sm font-medium shrink-0 w-28">Quick Points</label>
+                                                <label className="text-slate-200 text-sm font-medium shrink-0 w-28">Quick Points</label>
                                                 <div className="flex-1 min-w-0 grid grid-cols-5 gap-2">
                                                     {quickPointValues.map((pts) => (
                                                         <button
                                                             key={pts}
                                                             type="button"
                                                             onClick={() => handleQuickPointClick(pts)}
-                                                            className="py-2 min-h-[36px] rounded-lg border-2 border-gray-300 bg-white text-sm font-medium text-[#1B3150] hover:border-[#1B3150] active:scale-95"
+                                                            className="py-2 min-h-[36px] rounded-lg border-2 border-white/15 bg-[#121722] text-sm font-medium text-amber-400 hover:border-amber-400 active:scale-95"
                                                         >
                                                             {pts}
                                                         </button>
@@ -807,9 +811,9 @@ const EasyModeBid = ({
 
                                         {/* Select Sum Keypad (Single Pana styled like Single Digit Bulk) */}
                                         <div className="flex gap-4 mb-4">
-                                            <div className={`flex-1 rounded-xl ${(specialModeType === 'singlePana' || specialModeType === 'doublePana') ? 'p-0 bg-transparent border-0' : 'bg-white border-2 border-gray-300 p-2'}`}>
+                                            <div className={`flex-1 rounded-xl ${(specialModeType === 'singlePana' || specialModeType === 'doublePana') ? 'p-0 bg-transparent border-0' : 'bg-[#121722] border-2 border-white/15 p-2'}`}>
                                                 {!(specialModeType === 'singlePana' || specialModeType === 'doublePana') && (
-                                                    <h3 className="text-sm font-bold text-[#1B3150] mb-3 text-center">Select Sum</h3>
+                                                    <h3 className="text-sm font-bold text-amber-400 mb-3 text-center">Select Sum</h3>
                                                 )}
                                                 <div className="grid grid-cols-5 sm:grid-cols-5 gap-1.5 sm:gap-2 md:gap-3">
                                                     {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => {
@@ -828,8 +832,8 @@ const EasyModeBid = ({
                                                                 }}
                                                                 className={`relative aspect-square min-h-[40px] sm:min-h-[44px] md:min-h-[48px] rounded-lg sm:rounded-xl font-bold text-sm sm:text-base flex items-center justify-center transition-all active:scale-90 shadow-lg select-none ${
                                                                     (specialModeType === 'singlePana' || specialModeType === 'doublePana')
-                                                                        ? `text-white bg-[#1B3150] border border-white/10 ${hasPoints ? 'cursor-pointer hover:border-[#d4af37]/50' : 'cursor-not-allowed opacity-50'}`
-                                                                        : `text-gray-800 bg-white border-2 border-gray-300 ${hasPoints ? 'cursor-pointer hover:border-gray-400 hover:bg-gray-100 active:bg-gray-200' : 'cursor-not-allowed opacity-50'}`
+                                                                        ? `text-slate-950 bg-amber-500 border border-white/10 ${hasPoints ? 'cursor-pointer hover:border-[#d4af37]/50' : 'cursor-not-allowed opacity-50'}`
+                                                                        : `text-white bg-[#121722] border-2 border-white/15 ${hasPoints ? 'cursor-pointer hover:border-white/25 hover:bg-[#161d2b] active:bg-white/10' : 'cursor-not-allowed opacity-50'}`
                                                                 }`}
                                                                 style={{ 
                                                                     touchAction: 'manipulation',
@@ -840,7 +844,7 @@ const EasyModeBid = ({
                                                             >
                                                                 {num}
                                                                 {totalPointsForSum > 0 && (
-                                                                    <span className="absolute top-0.5 right-0.5 sm:top-0.5 sm:right-0.5 bg-[#1B3150] text-white text-[8px] sm:text-[9px] font-bold rounded-full min-w-[14px] sm:min-w-[16px] h-3.5 sm:h-4 px-0.5 sm:px-1 flex items-center justify-center shadow-md">
+                                                                    <span className="absolute top-0.5 right-0.5 sm:top-0.5 sm:right-0.5 bg-amber-500 text-slate-950 text-[8px] sm:text-[9px] font-bold rounded-full min-w-[14px] sm:min-w-[16px] h-3.5 sm:h-4 px-0.5 sm:px-1 flex items-center justify-center shadow-md">
                                                                         {totalPointsForSum > 999 ? '999+' : totalPointsForSum}
                                                                     </span>
                                                                 )}
@@ -859,7 +863,7 @@ const EasyModeBid = ({
                                                                 : !bids.length
                                                         }
                                                         onClick={(specialModeType === 'jodi' || specialModeType === 'doublePana') ? handleSubmitFromSpecial : () => { setReviewRows(bids); setIsReviewOpen(true); }}
-                                                        className={`py-3 px-6 bg-[#1B3150] text-white font-bold rounded-xl shadow-md hover:bg-[#152842] transition-all active:scale-[0.98] ${
+                                                        className={`py-3 px-6 bg-amber-500 text-slate-950 font-bold rounded-xl shadow-md hover:bg-amber-400 transition-all active:scale-[0.98] ${
                                                             (specialModeType === 'jodi' || specialModeType === 'doublePana')
                                                                 ? (bids.length === 0 && !Object.values(specialInputs).some((v) => Number(v) > 0))
                                                                     ? 'opacity-50 cursor-not-allowed'
@@ -902,9 +906,9 @@ const EasyModeBid = ({
                                 </div>
                             </>
                         ) : (
-                            <div className="bg-white border-2 border-gray-300 rounded-2xl p-4 text-center text-gray-600">
-                                <div className="text-gray-800 font-semibold mb-1">Special Mode</div>
-                                <div className="text-sm text-gray-600">This bet type uses Easy Mode only.</div>
+                            <div className="bg-[#121722] border-2 border-white/15 rounded-2xl p-4 text-center text-slate-400">
+                                <div className="text-white font-semibold mb-1">Special Mode</div>
+                                <div className="text-sm text-slate-400">This bet type uses Easy Mode only.</div>
                             </div>
                         )}
 
@@ -946,14 +950,14 @@ const EasyModeBid = ({
                     {(specialModeType === 'singlePana' || specialModeType === 'doublePana' || specialModeType === 'jodi') ? (
                         <>
                             <div className="flex flex-row items-center gap-2">
-                                <label className="text-gray-700 text-sm font-medium shrink-0 w-28">Quick Points</label>
+                                <label className="text-slate-200 text-sm font-medium shrink-0 w-28">Quick Points</label>
                                 <div className="flex-1 min-w-0 grid grid-cols-5 gap-2">
                                     {quickPointValues.map((pts) => (
                                         <button
                                             key={pts}
                                             type="button"
                                             onClick={() => handleQuickPointClick(pts)}
-                                            className="py-2 min-h-[36px] rounded-lg border-2 border-gray-300 bg-white text-sm font-medium text-[#1B3150] hover:border-[#1B3150] active:scale-95"
+                                            className="py-2 min-h-[36px] rounded-lg border-2 border-white/15 bg-[#121722] text-sm font-medium text-amber-400 hover:border-amber-400 active:scale-95"
                                         >
                                             {pts}
                                         </button>
@@ -961,7 +965,7 @@ const EasyModeBid = ({
                                 </div>
                             </div>
                             <div className="flex flex-row items-center gap-2">
-                                <label className="text-gray-700 text-sm font-medium shrink-0 w-28">Enter Points</label>
+                                <label className="text-slate-200 text-sm font-medium shrink-0 w-28">Enter Points</label>
                                 <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto] gap-2">
                                     <input
                                         ref={pointsInputRef}
@@ -970,19 +974,19 @@ const EasyModeBid = ({
                                         value={inputPoints}
                                         onChange={(e) => setInputPoints(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                         placeholder="Points"
-                                        className="no-spinner w-full bg-white border-2 border-gray-300 text-gray-800 placeholder-gray-400 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:ring-[#1B3150] focus:border-[#1B3150] focus:outline-none"
+                                        className="no-spinner w-full bg-[#121722] border-2 border-white/15 text-white placeholder-slate-500 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:outline-none"
                                     />
                                     <button
                                         type="button"
                                         onClick={handleFormClear}
-                                        className="px-4 min-h-[40px] rounded-xl border-2 border-gray-300 bg-white text-[#1B3150] text-sm font-medium hover:border-[#1B3150] active:scale-95"
+                                        className="px-4 min-h-[40px] rounded-xl border-2 border-white/15 bg-[#121722] text-amber-400 text-sm font-medium hover:border-amber-400 active:scale-95"
                                     >
                                         Clear
                                     </button>
                                 </div>
                             </div>
                             <div className="flex flex-row items-center gap-2">
-                                <label className="text-gray-700 text-sm font-medium shrink-0 w-28">{label}:</label>
+                                <label className="text-slate-200 text-sm font-medium shrink-0 w-28">{label}:</label>
                                 <input
                                                     type={maxLength === 1 || maxLength === 2 ? 'text' : 'number'}
                                     inputMode="numeric"
@@ -990,8 +994,8 @@ const EasyModeBid = ({
                                     onChange={handleNumberInputChange}
                                     placeholder={maxLength === 1 ? 'e.g. 2' : labelKey}
                                     maxLength={maxLength}
-                                    className={`flex-1 min-w-0 bg-white border-2 border-gray-300 text-gray-800 placeholder-gray-400 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:outline-none ${
-                                        isNumberInvalid ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : 'focus:ring-[#1B3150] focus:border-[#1B3150]'
+                                    className={`flex-1 min-w-0 bg-[#121722] border-2 border-white/15 text-white placeholder-slate-500 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:outline-none ${
+                                        isNumberInvalid ? 'border-rose-500 focus:border-rose-500 focus:ring-red-500/20' : 'focus:ring-amber-400 focus:border-amber-400'
                                     }`}
                                 />
                             </div>
@@ -999,7 +1003,7 @@ const EasyModeBid = ({
                     ) : (
                         <>
                             <div className="flex flex-row items-center gap-2">
-                                <label className="text-gray-700 text-sm font-medium shrink-0 w-28">{label}:</label>
+                                <label className="text-slate-200 text-sm font-medium shrink-0 w-28">{label}:</label>
                                 <input
                                                     type={maxLength === 1 || maxLength === 2 ? 'text' : 'number'}
                                     inputMode="numeric"
@@ -1007,13 +1011,13 @@ const EasyModeBid = ({
                                     onChange={handleNumberInputChange}
                                     placeholder={maxLength === 1 ? 'e.g. 2' : labelKey}
                                     maxLength={maxLength}
-                                    className={`flex-1 min-w-0 bg-white border-2 border-gray-300 text-gray-800 placeholder-gray-400 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:outline-none ${
-                                        isNumberInvalid ? 'border-red-500 focus:border-red-500 focus:ring-red-500/20' : 'focus:ring-[#1B3150] focus:border-[#1B3150]'
+                                    className={`flex-1 min-w-0 bg-[#121722] border-2 border-white/15 text-white placeholder-slate-500 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:outline-none ${
+                                        isNumberInvalid ? 'border-rose-500 focus:border-rose-500 focus:ring-red-500/20' : 'focus:ring-amber-400 focus:border-amber-400'
                                     }`}
                                 />
                             </div>
                             <div className="flex flex-row items-center gap-2">
-                                <label className="text-gray-700 text-sm font-medium shrink-0 w-28">Enter Points</label>
+                                <label className="text-slate-200 text-sm font-medium shrink-0 w-28">Enter Points</label>
                                 <div className="flex-1 min-w-0 grid grid-cols-[1fr_auto] gap-2">
                                     <input
                                         ref={pointsInputRef}
@@ -1022,12 +1026,12 @@ const EasyModeBid = ({
                                         value={inputPoints}
                                         onChange={(e) => setInputPoints(e.target.value.replace(/\D/g, '').slice(0, 6))}
                                         placeholder="Points"
-                                        className="no-spinner w-full bg-white border-2 border-gray-300 text-gray-800 placeholder-gray-400 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:ring-[#1B3150] focus:border-[#1B3150] focus:outline-none"
+                                        className="no-spinner w-full bg-[#121722] border-2 border-white/15 text-white placeholder-slate-500 rounded-xl py-2.5 min-h-[40px] px-4 text-left text-sm focus:ring-2 focus:ring-amber-400 focus:border-amber-400 focus:outline-none"
                                     />
                                     <button
                                         type="button"
                                         onClick={handleFormClear}
-                                        className="px-4 min-h-[40px] rounded-xl border-2 border-gray-300 bg-white text-[#1B3150] text-sm font-medium hover:border-[#1B3150] active:scale-95"
+                                        className="px-4 min-h-[40px] rounded-xl border-2 border-white/15 bg-[#121722] text-amber-400 text-sm font-medium hover:border-amber-400 active:scale-95"
                                     >
                                         Clear
                                     </button>
@@ -1037,14 +1041,14 @@ const EasyModeBid = ({
                     )}
                     {!(specialModeType === 'singlePana' || specialModeType === 'doublePana' || specialModeType === 'jodi') && (
                         <div className="flex flex-row items-center gap-2">
-                            <label className="text-gray-700 text-sm font-medium shrink-0 w-28">Quick Points</label>
+                            <label className="text-slate-200 text-sm font-medium shrink-0 w-28">Quick Points</label>
                             <div className="flex-1 min-w-0 grid grid-cols-5 gap-2">
                                 {quickPointValues.map((pts) => (
                                     <button
                                         key={pts}
                                         type="button"
                                         onClick={() => handleQuickPointClick(pts)}
-                                        className="py-2 min-h-[36px] rounded-lg border-2 border-gray-300 bg-white text-sm font-medium text-[#1B3150] hover:border-[#1B3150] active:scale-95"
+                                        className="py-2 min-h-[36px] rounded-lg border-2 border-white/15 bg-[#121722] text-sm font-medium text-amber-400 hover:border-amber-400 active:scale-95"
                                     >
                                         {pts}
                                     </button>

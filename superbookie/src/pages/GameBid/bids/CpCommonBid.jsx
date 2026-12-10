@@ -78,6 +78,7 @@ const CpCommonBid = ({ title, gameType, betType, embedInSingleScroll = false }) 
 
     // Auto-generate when inputs change
     const lastAutoWarnKeyRef = useRef('');
+    const rowBatchSeqRef = useRef(0);
     useEffect(() => {
         const digitsInput = selectedDigits.join('');
         const pts = Number(pointsInput);
@@ -111,10 +112,10 @@ const CpCommonBid = ({ title, gameType, betType, embedInSingleScroll = false }) 
         }
 
         lastAutoWarnKeyRef.current = '';
-        const now = Date.now();
+        const batchId = ++rowBatchSeqRef.current;
         setGeneratedRows(
             result.data.map((row, idx) => ({
-                id: `${row.pana}-${now}-${idx}`,
+                id: `${row.pana}-${batchId}-${idx}`,
                 pana: row.pana,
                 points: String(row.points),
             }))

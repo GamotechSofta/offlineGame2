@@ -1,26 +1,28 @@
 import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 
+const scrollToTop = () => {
+  try {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    // Also scroll any scrollable containers (match AppRoutes behavior)
+    setTimeout(() => {
+      const scrollableElements = document.querySelectorAll(
+        '[class*="overflow-y-auto"], [class*="overflow-y-scroll"], [class*="overflow-auto"]'
+      );
+      scrollableElements.forEach((el) => {
+        if (el && typeof el.scrollTop === 'number') el.scrollTop = 0;
+      });
+    }, 10);
+  } catch {
+    // ignore scroll errors
+  }
+};
+
 const BottomNavbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
-
-  const scrollToTop = () => {
-    try {
-      window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-      if (document.documentElement) document.documentElement.scrollTop = 0;
-      if (document.body) document.body.scrollTop = 0;
-      // Also scroll any scrollable containers (match AppRoutes behavior)
-      setTimeout(() => {
-        const scrollableElements = document.querySelectorAll(
-          '[class*="overflow-y-auto"], [class*="overflow-y-scroll"], [class*="overflow-auto"]'
-        );
-        scrollableElements.forEach((el) => {
-          if (el && typeof el.scrollTop === 'number') el.scrollTop = 0;
-        });
-      }, 10);
-    } catch (_) {}
-  };
 
   const navItems = [
     {
@@ -117,87 +119,23 @@ const BottomNavbar = () => {
     return location.pathname.startsWith(path);
   };
 
-  const isRoyalHome = location.pathname === '/';
-
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 md:hidden [transform:translate3d(0,0,0)]"
+      className="fixed bottom-0 left-0 right-0 z-50 md:hidden pointer-events-none [transform:translate3d(0,0,0)]"
       style={{
         paddingLeft: 'max(0.75rem, env(safe-area-inset-left))',
         paddingRight: 'max(0.75rem, env(safe-area-inset-right))',
+        paddingBottom: 'max(0.55rem, env(safe-area-inset-bottom, 0px))',
         WebkitTransform: 'translate3d(0,0,0)',
       }}
     >
-      {/* Backplate */}
-      <div className={`absolute inset-0 pointer-events-none ${isRoyalHome ? 'bg-[#0d1017]' : 'bg-white'}`} />
-      <div
-        className={`relative rounded-2xl shadow-lg flex items-end justify-around px-1 pt-1.5 min-h-[62px] ${
-          isRoyalHome
-            ? 'bg-[#151a24] border border-white/[0.08]'
-            : 'bg-white border-2 border-gray-300'
-        }`}
-        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)' }}
-      >
+      <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-around gap-1 rounded-2xl border border-white/[0.1] bg-[#12161f]/95 px-2 py-1.5 backdrop-blur-xl shadow-[0_10px_32px_rgba(0,0,0,0.75)]">
         {navItems.map((item) => {
           const active = isActive(item.path);
-          const isCenter = item.isCenter;
-
-          if (isCenter) {
-            return (
-              <button
-                key={item.id}
-                onClick={() => {
-                  if (item.path === '/' && location.pathname === '/') {
-                    scrollToTop();
-                    return;
-                  }
-                  navigate(item.path);
-                }}
-                className="flex flex-col items-center justify-center -mt-6 relative z-10 active:scale-90 transition-transform duration-150 touch-manipulation"
-              >
-                <div
-                  className={`w-14 h-14 rounded-full flex items-center justify-center shadow-lg transition-all duration-200 ${
-                    isRoyalHome
-                      ? active
-                        ? 'bg-amber-500 text-slate-950 ring-2 ring-[#151a24] scale-105'
-                        : 'bg-[#1c2230] border border-white/10 text-slate-300'
-                      : active
-                        ? 'bg-[#1B3150] ring-2 ring-[#1B3150]/40 ring-offset-2 ring-offset-white scale-105'
-                        : 'bg-gray-50 border-2 border-gray-300'
-                  }`}
-                >
-                  <div
-                    className={`transition-all duration-200 ${
-                      isRoyalHome
-                        ? ''
-                        : active
-                          ? 'brightness-0 invert'
-                          : 'brightness-0 opacity-40'
-                    }`}
-                  >
-                    {item.icon}
-                  </div>
-                </div>
-                <span
-                  className={`text-[10px] sm:text-xs leading-tight text-center whitespace-normal max-w-[64px] font-bold mt-1 transition-colors duration-200 ${
-                    isRoyalHome
-                      ? active
-                        ? 'text-amber-300'
-                        : 'text-slate-400'
-                      : active
-                        ? 'text-[#1B3150]'
-                        : 'text-gray-600'
-                  }`}
-                >
-                  {item.label}
-                </span>
-              </button>
-            );
-          }
-
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => {
                 if (item.path === '/' && location.pathname === '/') {
                   scrollToTop();
@@ -205,41 +143,16 @@ const BottomNavbar = () => {
                 }
                 navigate(item.path);
               }}
-              className="relative flex flex-col items-center justify-center gap-0.5 px-2 py-2 rounded-xl min-w-[56px] active:scale-95 transition-all duration-150 touch-manipulation"
+              className={`!min-h-0 flex flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1.5 py-1.5 transition-all duration-200 active:scale-95 touch-manipulation ${
+                active
+                  ? 'border border-amber-400/25 bg-amber-500/10 text-amber-400'
+                  : 'border border-transparent text-slate-400 hover:text-slate-200'
+              }`}
             >
-              <div
-                className={`transition-all duration-200 ${
-                  isRoyalHome
-                    ? active
-                      ? 'scale-110 text-amber-300'
-                      : 'scale-100 text-slate-400'
-                    : active
-                      ? 'scale-110 brightness-0 opacity-60'
-                      : 'scale-100 brightness-0 opacity-40'
-                }`}
-              >
+              <div className="flex h-5 w-5 items-center justify-center [&>svg]:h-5 [&>svg]:w-5">
                 {item.icon}
               </div>
-              <div className="h-1.5 w-full flex items-center justify-center">
-                {active && (
-                  <div
-                    className={`w-1.5 h-1.5 rounded-full shadow-md mx-auto ${
-                      isRoyalHome ? 'bg-amber-400' : 'bg-[#1B3150]'
-                    }`}
-                  />
-                )}
-              </div>
-              <span
-                className={`text-[10px] sm:text-xs leading-tight text-center whitespace-normal max-w-[64px] font-bold transition-colors duration-200 ${
-                  isRoyalHome
-                    ? active
-                      ? 'text-amber-300'
-                      : 'text-slate-400'
-                    : active
-                      ? 'text-[#1B3150]'
-                      : 'text-gray-600'
-                }`}
-              >
+              <span className="truncate text-[10px] font-semibold leading-tight">
                 {item.label}
               </span>
             </button>

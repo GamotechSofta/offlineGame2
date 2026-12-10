@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+    getMyOrengHistory,
     getOrengGames,
     getOrengProviders,
     handleOrengCallback,
@@ -15,6 +16,7 @@ orengRouter.post('/callback', handleOrengCallback);
 // Operator API operations
 orengRouter.get('/providers', getOrengProviders);
 orengRouter.get('/games', getOrengGames);
+orengRouter.get('/my-history', verifyUser, getMyOrengHistory);
 orengRouter.post('/launch/:gid', verifyUser, launchOrengGame);
 
 export default orengRouter;

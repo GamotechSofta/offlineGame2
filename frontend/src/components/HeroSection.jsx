@@ -69,17 +69,8 @@ const HeroSection = () => {
     };
   }, []);
 
-  useEffect(() => {
-    if (currentDesktopIndex >= desktopSlides.length) {
-      setCurrentDesktopIndex(0);
-    }
-  }, [currentDesktopIndex, desktopSlides.length]);
-
-  useEffect(() => {
-    if (currentMobileIndex >= mobileSlides.length) {
-      setCurrentMobileIndex(0);
-    }
-  }, [currentMobileIndex, mobileSlides.length]);
+  const safeDesktopIndex = desktopSlides.length ? currentDesktopIndex % desktopSlides.length : 0;
+  const safeMobileIndex = mobileSlides.length ? currentMobileIndex % mobileSlides.length : 0;
 
   return (
     <>
@@ -102,7 +93,7 @@ const HeroSection = () => {
       >
         <div
           className="absolute inset-0 h-full w-full flex transition-transform duration-500 ease-in-out"
-          style={{ transform: `translateX(-${currentDesktopIndex * 100}%)` }}
+          style={{ transform: `translateX(-${safeDesktopIndex * 100}%)` }}
         >
           {desktopSlides.map((slideUrl) => (
             <div
@@ -140,7 +131,7 @@ const HeroSection = () => {
               type="button"
               onClick={() => setCurrentDesktopIndex(idx)}
               className={`h-2.5 w-2.5 rounded-full transition ${
-                currentDesktopIndex === idx ? 'bg-white' : 'bg-white/50'
+                safeDesktopIndex === idx ? 'bg-white' : 'bg-white/50'
               }`}
               aria-label={`Go to desktop banner ${idx + 1}`}
             />
@@ -166,7 +157,7 @@ const HeroSection = () => {
       >
         <div
           className="w-full flex transition-transform duration-500 ease-in-out"
-          style={{ transform: `translateX(-${currentMobileIndex * 100}%)` }}
+          style={{ transform: `translateX(-${safeMobileIndex * 100}%)` }}
         >
           {mobileSlides.map((slideUrl) => (
             <img

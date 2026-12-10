@@ -593,8 +593,9 @@ export const createWithdrawalRequest = async (req, res) => {
         }
 
         const { minWithdrawal, maxWithdrawal } = await getMergedPublicPaymentConfig();
+        const numAmount = Number(amount);
 
-        if (!amount || amount < minWithdrawal || amount > maxWithdrawal) {
+        if (!Number.isFinite(numAmount) || numAmount < minWithdrawal || numAmount > maxWithdrawal) {
             return res.status(400).json({
                 success: false,
                 message: `Amount must be between ₹${minWithdrawal} and ₹${maxWithdrawal}`,
@@ -603,7 +604,7 @@ export const createWithdrawalRequest = async (req, res) => {
 
         // Check wallet balance
         const wallet = await Wallet.findOne({ userId });
-        if (!wallet || wallet.balance < amount) {
+        if (!wallet || wallet.balance < numAmount) {
             return res.status(400).json({
                 success: false,
                 message: 'Insufficient wallet balance',
@@ -642,8 +643,8 @@ export const createWithdrawalRequest = async (req, res) => {
         let newBalance;
         try {
             const walletUpdate = await Wallet.findOneAndUpdate(
-                { userId: uid, balance: { $gte: amount } },
-                { $inc: { balance: -amount } },
+                { userId: uid, balance: { $gte: numAmount } },
+                { $inc: { balance: -numAmount } },
                 { new: true, session },
             ).lean();
             if (!walletUpdate) {
@@ -657,7 +658,7 @@ export const createWithdrawalRequest = async (req, res) => {
             const [created] = await Payment.create([{
                 userId: uid,
                 type: 'withdrawal',
-                amount,
+                amount: numAmount,
                 method: 'bank_transfer',
                 status: 'pending',
                 bankDetailId: bankDetailId ? new mongoose.Types.ObjectId(bankDetailId) : null,
@@ -669,7 +670,7 @@ export const createWithdrawalRequest = async (req, res) => {
             await WalletTransaction.create([{
                 userId: uid,
                 type: 'debit',
-                amount,
+                amount: numAmount,
                 description: 'Withdrawal request — funds held until admin approves or rejects',
                 referenceId: String(created._id),
             }], { session });
@@ -1364,26 +1365,43 @@ export const approvePayment = async (req, res) => {
             const session = await mongoose.startSession();
             try {
                 await session.withTransaction(async () => {
+                    const claimed = await Payment.findOneAndUpdate(
+                        { _id: id, status: 'pending' },
+                        {
+                            $set: {
+                                status: 'approved',
+                                adminRemarks: adminRemarks || 'Approved',
+                                processedBy: req.admin._id,
+                                processedAt: new Date(),
+                            },
+                        },
+                        { new: true, session },
+                    );
+                    if (!claimed) {
+                        const err = new Error('Payment is not pending');
+                        err.status = 400;
+                        throw err;
+                    }
+
                     await deductOperatorWalletForPlayerWithdrawal({
                         operatorAdminId: operatorWalletOwnerId,
-                        amount: payment.amount,
+                        amount: claimed.amount,
                         playerUsername,
-                        paymentId: payment._id,
+                        paymentId: claimed._id,
                         actor: req.admin,
                         session,
                     });
 
-                    payment.status = 'approved';
-                    payment.adminRemarks = adminRemarks || 'Approved';
-                    payment.processedBy = req.admin._id;
-                    payment.processedAt = new Date();
-                    await payment.save({ session });
+                    payment.status = claimed.status;
+                    payment.adminRemarks = claimed.adminRemarks;
+                    payment.processedBy = claimed.processedBy;
+                    payment.processedAt = claimed.processedAt;
 
-                    if (!payment.withdrawalWalletHeld) {
-                        const uid = payment.userId._id || payment.userId;
+                    if (!claimed.withdrawalWalletHeld) {
+                        const uid = claimed.userId?._id || claimed.userId;
                         const walletUpdate = await Wallet.findOneAndUpdate(
-                            { userId: uid, balance: { $gte: payment.amount } },
-                            { $inc: { balance: -payment.amount } },
+                            { userId: uid, balance: { $gte: claimed.amount } },
+                            { $inc: { balance: -claimed.amount } },
                             { new: true, session },
                         );
                         if (!walletUpdate) {
@@ -1451,7 +1469,7 @@ export const approvePayment = async (req, res) => {
             }
         }
 
-        const paymentForBroadcast = paymentWithChain?.[0] || {
+        const paymentForBroadcast = paymentWithChain || {
             ...payment.toObject(),
             userId: payment.userId,
         };
@@ -1556,7 +1574,7 @@ export const rejectPayment = async (req, res) => {
         payment.adminRemarks = rejectedPayment.adminRemarks;
         payment.processedBy = rejectedPayment.processedBy;
         payment.processedAt = rejectedPayment.processedAt;
-        const paymentForBroadcastReject = paymentWithChain?.[0] || {
+        const paymentForBroadcastReject = paymentWithChain || {
             ...payment.toObject(),
             userId: payment.userId,
         };

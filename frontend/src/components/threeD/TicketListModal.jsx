@@ -22,7 +22,10 @@ const TicketListModal = ({
     const safeTickets = Array.isArray(tickets) ? tickets : [];
     const normalized = [...safeTickets]
       .map((ticket) => {
-        const createdAt = ticket?.createdAt ? new Date(ticket.createdAt) : new Date(Number(ticket?.id) || Date.now());
+        const numericId = Number(ticket?.id);
+        const createdAt = ticket?.createdAt
+          ? new Date(ticket.createdAt)
+          : (Number.isFinite(numericId) && numericId > 0 ? new Date(numericId) : new Date(NaN));
         const drawDateFallback = Number.isNaN(createdAt.getTime())
           ? '-'
           : `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}-${String(createdAt.getDate()).padStart(2, '0')}`;

@@ -1076,7 +1076,7 @@ const PlayerDetail = () => {
                 <thead><tr><th>Number</th><th>Type</th><th>Market</th><th style="text-align:right">Amount</th><th style="text-align:right">Payout</th><th>Placed By</th><th>Status</th><th>Date</th></tr></thead>
                 <tbody>${betRows}</tbody>
             </table>
-            <script>window.onload = function() { window.print(); window.close(); }<\/script>
+            <script>window.onload = function() { window.print(); window.close(); }${'</'}script>
         </body></html>`);
         printWindow.document.close();
     };

@@ -3,7 +3,7 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 const GlobalTimerContext = createContext({ now: Date.now(), isVisible: true });
 
 export function GlobalTimerProvider({ children }) {
-  const [now, setNow] = useState(Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const [isVisible, setIsVisible] = useState(typeof document === 'undefined' ? true : document.visibilityState === 'visible');
 
   useEffect(() => {

@@ -11,7 +11,7 @@ export const bookieLogin = async (req, res) => {
         const { username, phone, password } = req.body;
 
         const loginIdentifier = phone || username;
-        if (!loginIdentifier || !password) {
+        if (!loginIdentifier || typeof password !== 'string' || !password) {
             return res.status(400).json({
                 success: false,
                 message: 'Phone number (or username) and password are required',

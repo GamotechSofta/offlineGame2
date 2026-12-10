@@ -1,9 +1,10 @@
 import { verifyUserToken } from '../utils/userJwt.js';
+import User from '../models/user/user.js';
 
 /**
- * Sets req.userId when a valid Bearer / userToken cookie is present; never 401.
+ * Sets req.userId when an active, non-revoked Bearer / userToken cookie is present; never 401.
  */
-export function optionalUserQuiz(req, res, next) {
+export async function optionalUserQuiz(req, res, next) {
   req.userId = null;
   try {
     const authHeader = req.headers.authorization;
@@ -12,9 +13,30 @@ export function optionalUserQuiz(req, res, next) {
     const token = bearerToken || cookieToken;
     if (!token) return next();
     const payload = verifyUserToken(token);
-    if (payload?.userId) req.userId = payload.userId;
+    const userId = payload?.userId;
+    if (!userId) return next();
+
+    const user = await User.findById(userId).select('isActive sessionVersion currentAuthToken').lean();
+    if (!user || !user.isActive) return next();
+
+    const tokenSessionVersion = Number(payload?.sv);
+    const currentSessionVersion = Number(user?.sessionVersion);
+    if (
+      Number.isFinite(tokenSessionVersion) &&
+      Number.isFinite(currentSessionVersion) &&
+      tokenSessionVersion !== currentSessionVersion
+    ) {
+      return next();
+    }
+
+    const activeToken = user?.currentAuthToken ? String(user.currentAuthToken).trim() : '';
+    if (activeToken && activeToken !== token) {
+      return next();
+    }
+
+    req.userId = userId;
   } catch {
     /* ignore invalid token for public quiz flows */
   }
-  next();
+  return next();
 }

@@ -124,7 +124,7 @@ const toggleUserInCache = (previous, userId) => {
     if (!previous) return previous;
     const flipUser = (user) => {
         if (!user || user._id !== userId) return user;
-        const nextIsActive = !Boolean(user.isActive);
+        const nextIsActive = !user.isActive;
         return {
             ...user,
             isActive: nextIsActive,
@@ -189,7 +189,7 @@ const AllUsers = () => {
     const [searchQuery, setSearchQuery] = useState('');
     /** Debounced value sent to GET /users as `search` (server searches all players, not only current page). */
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [now, setNow] = useState(Date.now());
+    const [now, setNow] = useState(() => Date.now());
     const [hasSecretDeclarePassword, setHasSecretDeclarePassword] = useState(false);
     const [showPasswordModal, setShowPasswordModal] = useState(false);
     const [secretPassword, setSecretPassword] = useState('');

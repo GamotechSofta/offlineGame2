@@ -49,14 +49,15 @@ export const createCommissionRequest = async (req, res) => {
 
         const { requestedPercentage, message } = req.body;
 
-        if (requestedPercentage === undefined || requestedPercentage === null) {
+        const pct = Number(requestedPercentage);
+        if (requestedPercentage === undefined || requestedPercentage === null || requestedPercentage === '' || !Number.isFinite(pct)) {
             return res.status(400).json({
                 success: false,
                 message: 'Requested percentage is required',
             });
         }
 
-        if (requestedPercentage < 0 || requestedPercentage > 100) {
+        if (pct < 0 || pct > 100) {
             return res.status(400).json({
                 success: false,
                 message: 'Percentage must be between 0 and 100',
@@ -79,7 +80,7 @@ export const createCommissionRequest = async (req, res) => {
 
         const request = await CommissionRequest.create({
             bookieId: account._id,
-            requestedPercentage,
+            requestedPercentage: pct,
             currentPercentage,
             bookieMessage: message || '',
             status: 'pending',
@@ -93,7 +94,7 @@ export const createCommissionRequest = async (req, res) => {
             performedByType: account.role,
             targetType: 'commission_request',
             targetId: request._id.toString(),
-            details: `${account.role} "${account.username}" requested ${requestedPercentage}% commission`,
+            details: `${account.role} "${account.username}" requested ${pct}% commission`,
             ip: getClientIp(req),
         });
 
@@ -143,11 +144,20 @@ export const acceptCounterOffer = async (req, res) => {
 
         const { requestId } = req.params;
 
-        const request = await CommissionRequest.findOne({
-            _id: requestId,
-            bookieId: account._id,
-            status: 'negotiation',
-        });
+        const request = await CommissionRequest.findOneAndUpdate(
+            {
+                _id: requestId,
+                bookieId: account._id,
+                status: 'negotiation',
+            },
+            {
+                $set: {
+                    status: 'approved',
+                    processedAt: new Date(),
+                },
+            },
+            { new: true },
+        );
 
         if (!request) {
             return res.status(404).json({
@@ -155,10 +165,6 @@ export const acceptCounterOffer = async (req, res) => {
                 message: 'Negotiation request not found',
             });
         }
-
-        request.status = 'approved';
-        request.processedAt = new Date();
-        await request.save();
 
         await Admin.updateOne(
             { _id: account._id },
@@ -311,21 +317,31 @@ export const approveCommissionRequest = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Only pending requests can be approved' });
         }
 
-        request.status = 'approved';
-        request.adminResponse = message || 'Approved';
-        request.processedBy = req.admin._id;
-        request.processedAt = new Date();
-        await request.save();
+        const approved = await CommissionRequest.findOneAndUpdate(
+            { _id: request._id, status: 'pending' },
+            {
+                $set: {
+                    status: 'approved',
+                    adminResponse: message || 'Approved',
+                    processedBy: req.admin._id,
+                    processedAt: new Date(),
+                },
+            },
+            { new: true },
+        );
+        if (!approved) {
+            return res.status(400).json({ success: false, message: 'Only pending requests can be approved' });
+        }
 
         await Admin.updateOne(
-            { _id: request.bookieId },
-            { $set: { commissionPercentage: request.requestedPercentage } }
+            { _id: approved.bookieId },
+            { $set: { commissionPercentage: approved.requestedPercentage } }
         );
 
         res.status(200).json({
             success: true,
             message: 'Commission request approved',
-            data: request,
+            data: approved,
         });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -351,21 +367,31 @@ export const approveSuperBookieCommissionRequest = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Only pending requests can be approved' });
         }
 
-        request.status = 'approved';
-        request.adminResponse = message || 'Approved by bookie';
-        request.processedBy = req.admin._id;
-        request.processedAt = new Date();
-        await request.save();
+        const approved = await CommissionRequest.findOneAndUpdate(
+            { _id: request._id, status: 'pending' },
+            {
+                $set: {
+                    status: 'approved',
+                    adminResponse: message || 'Approved by bookie',
+                    processedBy: req.admin._id,
+                    processedAt: new Date(),
+                },
+            },
+            { new: true },
+        );
+        if (!approved) {
+            return res.status(400).json({ success: false, message: 'Only pending requests can be approved' });
+        }
 
         await Admin.updateOne(
-            { _id: request.bookieId },
-            { $set: { commissionPercentage: request.requestedPercentage } }
+            { _id: approved.bookieId },
+            { $set: { commissionPercentage: approved.requestedPercentage } }
         );
 
         res.status(200).json({
             success: true,
             message: 'Super bookie commission request approved',
-            data: request,
+            data: approved,
         });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -457,10 +483,11 @@ export const negotiateCommissionRequest = async (req, res) => {
         const { requestId } = req.params;
         const { counterOffer, message } = req.body;
 
-        if (counterOffer === undefined || counterOffer === null) {
+        const offer = Number(counterOffer);
+        if (counterOffer === undefined || counterOffer === null || counterOffer === '' || !Number.isFinite(offer)) {
             return res.status(400).json({ success: false, message: 'Counter offer percentage is required' });
         }
-        if (counterOffer < 0 || counterOffer > 100) {
+        if (offer < 0 || offer > 100) {
             return res.status(400).json({ success: false, message: 'Counter offer must be between 0 and 100' });
         }
 
@@ -474,20 +501,26 @@ export const negotiateCommissionRequest = async (req, res) => {
             return res.status(400).json({ success: false, message: 'Only bookie requests can be negotiated here' });
         }
 
-        if (request.status !== 'pending') {
+        const updated = await CommissionRequest.findOneAndUpdate(
+            { _id: request._id, status: 'pending' },
+            {
+                $set: {
+                    status: 'negotiation',
+                    counterOffer: offer,
+                    adminResponse: message || `Counter offer: ${offer}%`,
+                    processedBy: req.admin._id,
+                },
+            },
+            { new: true },
+        );
+        if (!updated) {
             return res.status(400).json({ success: false, message: 'Only pending requests can be negotiated' });
         }
-
-        request.status = 'negotiation';
-        request.counterOffer = counterOffer;
-        request.adminResponse = message || `Counter offer: ${counterOffer}%`;
-        request.processedBy = req.admin._id;
-        await request.save();
 
         res.status(200).json({
             success: true,
             message: 'Counter offer sent to bookie',
-            data: request,
+            data: updated,
         });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
@@ -504,10 +537,11 @@ export const negotiateSuperBookieCommissionRequest = async (req, res) => {
         const { requestId } = req.params;
         const { counterOffer, message } = req.body;
 
-        if (counterOffer === undefined || counterOffer === null) {
+        const offer = Number(counterOffer);
+        if (counterOffer === undefined || counterOffer === null || counterOffer === '' || !Number.isFinite(offer)) {
             return res.status(400).json({ success: false, message: 'Counter offer percentage is required' });
         }
-        if (counterOffer < 0 || counterOffer > 100) {
+        if (offer < 0 || offer > 100) {
             return res.status(400).json({ success: false, message: 'Counter offer must be between 0 and 100' });
         }
 
@@ -517,20 +551,26 @@ export const negotiateSuperBookieCommissionRequest = async (req, res) => {
         }
         const { request } = loaded;
 
-        if (request.status !== 'pending') {
+        const updated = await CommissionRequest.findOneAndUpdate(
+            { _id: request._id, status: 'pending' },
+            {
+                $set: {
+                    status: 'negotiation',
+                    counterOffer: offer,
+                    adminResponse: message || `Counter offer: ${offer}%`,
+                    processedBy: req.admin._id,
+                },
+            },
+            { new: true },
+        );
+        if (!updated) {
             return res.status(400).json({ success: false, message: 'Only pending requests can be negotiated' });
         }
-
-        request.status = 'negotiation';
-        request.counterOffer = counterOffer;
-        request.adminResponse = message || `Counter offer: ${counterOffer}%`;
-        request.processedBy = req.admin._id;
-        await request.save();
 
         res.status(200).json({
             success: true,
             message: 'Counter offer sent to super bookie',
-            data: request,
+            data: updated,
         });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });

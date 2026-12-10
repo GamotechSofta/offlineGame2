@@ -11,8 +11,8 @@ const Funds = () => {
       key: 'add-fund',
       title: 'Add Fund',
       subtitle: 'You can add fund to your wallet',
-      color: '#1B3150',
-      icon: <span className="text-3xl font-extrabold text-white leading-none">₹</span>,
+      color: '#f59e0b',
+      icon: <span className="text-3xl font-extrabold text-slate-950 leading-none">₹</span>,
       component: AddFund,
     },
     {
@@ -77,7 +77,7 @@ const Funds = () => {
     if (tabParam !== activeKey) {
       setSearchParams({ tab: activeKey }, { replace: true });
     }
-  }, [activeKey]);
+  }, [activeKey, tabParam, setSearchParams]);
 
   const activeItem = items.find((i) => i.key === activeKey) || items[0];
   const ActiveComponent = activeItem?.component;
@@ -104,27 +104,30 @@ const Funds = () => {
     isBankDetailMobileView;
 
   return (
-    <div className="min-h-screen bg-white text-gray-800 pl-4 pr-4 sm:pl-5 sm:pr-5 pt-0 md:pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
-      <div className="w-full max-w-lg md:max-w-none mx-auto md:mx-0">
-        <div className="mb-4 md:grid md:grid-cols-[360px_1fr] md:gap-6 md:items-center">
-          <div className="flex items-center gap-3 pt-4 md:pt-0">
+    <div className="min-h-screen bg-[#0d1017] text-white pl-4 pr-4 sm:pl-5 sm:pr-5 pt-0 md:pt-4 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+      <div className="w-full max-w-6xl mx-auto">
+        <div className="mb-3 md:grid md:grid-cols-[280px_1fr] md:gap-5 md:items-center">
+          <div className="flex items-center gap-2.5 pt-2.5 md:pt-0">
             <button
               type="button"
               onClick={() => mobileView ? handleMobileBack() : navigate(-1)}
-              className="min-w-[44px] min-h-[44px] rounded-full bg-gray-100 border border-gray-300 flex items-center justify-center text-gray-700 hover:bg-gray-200 active:scale-95 transition touch-manipulation"
+              className="!min-h-0 w-9 h-9 rounded-full bg-[#121722] border border-white/15 flex items-center justify-center text-white hover:border-amber-400/50 active:scale-95 transition"
               aria-label="Back"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
               </svg>
             </button>
-            <h1 className="text-xl sm:text-2xl font-bold text-gray-800">
+            <h1 className="text-base sm:text-xl font-extrabold text-white">
               {mobileView ? items.find(i => i.key === mobileView)?.title : 'Funds'}
             </h1>
           </div>
 
           <div className="hidden md:flex items-center justify-between gap-4 px-1">
-            <div className="text-2xl font-extrabold text-gray-800">{activeItem?.title}</div>
+            <div>
+              <div className="text-lg font-extrabold text-white">{activeItem?.title}</div>
+              <div className="text-xs text-slate-400">{activeItem?.subtitle}</div>
+            </div>
           </div>
         </div>
 
@@ -137,7 +140,7 @@ const Funds = () => {
                 <div
                   key={item.key}
                   onClick={() => handleItemClick(item.key)}
-                  className="bg-white border-2 border-gray-300 rounded-2xl p-3 flex items-center justify-between shadow-sm hover:border-gray-400 transition-colors"
+                  className="bg-[#121722] border border-white/10 rounded-2xl p-3 flex items-center justify-between shadow-sm hover:border-amber-400/50 transition-colors cursor-pointer"
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
@@ -152,11 +155,11 @@ const Funds = () => {
                       {item.icon}
                     </div>
                     <div>
-                      <p className="text-sm sm:text-base font-semibold text-gray-800">{item.title}</p>
-                      <p className="text-[11px] sm:text-xs text-gray-600 leading-snug">{item.subtitle}</p>
+                      <p className="text-sm sm:text-base font-semibold text-white">{item.title}</p>
+                      <p className="text-[11px] sm:text-xs text-slate-400 leading-snug">{item.subtitle}</p>
                     </div>
                   </div>
-                  <div className="w-8 h-8 rounded-full bg-gray-50 border border-gray-300 flex items-center justify-center text-[#1B3150]">
+                  <div className="w-8 h-8 rounded-full bg-[#0b0e14] border border-white/15 flex items-center justify-center text-amber-400">
                     <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
                     </svg>
@@ -169,8 +172,8 @@ const Funds = () => {
             <div
               className={
                 isPlainMobileView
-                  ? 'px-3 sm:px-4'
-                  : 'bg-white border-2 border-gray-300 rounded-2xl shadow-sm p-4 max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-hidden'
+                  ? 'px-1 sm:px-3'
+                  : 'bg-[#121722] border border-white/10 rounded-2xl shadow-sm p-4 max-h-[calc(100vh-140px)] overflow-y-auto scrollbar-hidden'
               }
             >
               {items.find(i => i.key === mobileView)?.component && (
@@ -180,9 +183,9 @@ const Funds = () => {
           )}
         </div>
 
-        {/* Desktop: sidebar-style list + right panel (My Bets style) */}
-        <div className="hidden md:grid md:grid-cols-[360px_1fr] md:gap-6 md:items-start">
-          <aside className="md:sticky md:top-[96px] space-y-2">
+        {/* Desktop: sidebar-style list + right panel */}
+        <div className="hidden md:grid md:grid-cols-[280px_1fr] md:gap-5 md:items-start">
+          <aside className="md:sticky md:top-[84px] space-y-2">
             {items.map((item) => {
               const active = item.key === activeKey;
               return (
@@ -190,28 +193,28 @@ const Funds = () => {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveKey(item.key)}
-                  className={`w-full text-left bg-white border-2 rounded-2xl p-3 md:p-5 flex items-center justify-between shadow-sm transition-colors ${
-                    active ? 'border-[#1B3150] bg-gray-50' : 'border-gray-300 hover:border-gray-400'
+                  className={`w-full text-left bg-[#121722] border rounded-xl p-3 flex items-center justify-between shadow-sm transition-colors ${
+                    active ? 'border-amber-400/70 bg-[#171e2d]' : 'border-white/10 hover:border-amber-400/40'
                   }`}
                 >
-                  <div className="flex items-center gap-3 md:gap-4">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className="w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center text-white shadow-md"
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-white shrink-0 shadow-sm"
                       style={{ backgroundColor: item.color }}
                     >
                       {item.icon}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-sm md:text-base font-semibold text-gray-800 truncate">{item.title}</p>
-                      <p className="text-xs text-gray-600 truncate">{item.subtitle}</p>
+                      <p className="text-sm font-bold text-white truncate">{item.title}</p>
+                      <p className="text-[11px] text-slate-400 truncate">{item.subtitle}</p>
                     </div>
                   </div>
                   <div
-                    className={`w-8 h-8 md:w-9 md:h-9 rounded-full border flex items-center justify-center ${
-                      active ? 'bg-[#1B3150] border-[#1B3150] text-white' : 'bg-gray-50 border-gray-300 text-gray-500'
+                    className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 ${
+                      active ? 'bg-amber-500 border-amber-500 text-slate-950' : 'bg-[#0b0e14] border-white/15 text-slate-400'
                     }`}
                   >
-                    <svg className="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
                     </svg>
                   </div>
@@ -220,21 +223,8 @@ const Funds = () => {
             })}
           </aside>
 
-          <main className="rounded-2xl bg-white border-2 border-gray-300 shadow-sm p-6">
-            <div className="flex items-center justify-center gap-4 mb-6">
-              <div
-                className="w-14 h-14 rounded-full flex items-center justify-center text-white shadow-md"
-                style={{ backgroundColor: activeItem?.color || '#1B3150' }}
-              >
-                {activeItem?.icon}
-              </div>
-              <div className="min-w-0 text-center">
-                <div className="text-xl font-bold text-gray-800 truncate">{activeItem?.title}</div>
-                <div className="text-sm text-gray-600">{activeItem?.subtitle}</div>
-              </div>
-            </div>
-
-            <div className="max-h-[calc(100vh-280px)] overflow-y-auto scrollbar-hidden">
+          <main className="rounded-xl bg-[#121722] border border-white/10 shadow-xl p-4 sm:p-5">
+            <div className="max-h-[calc(100vh-190px)] overflow-y-auto scrollbar-hidden">
               {ActiveComponent && <ActiveComponent />}
             </div>
           </main>

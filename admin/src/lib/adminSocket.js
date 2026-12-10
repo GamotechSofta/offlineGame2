@@ -29,7 +29,8 @@ export function subscribeAdminPayments(onPaymentsUpdate) {
   const socket = connectAdminSocket();
   const handleConnect = () => {
     traceSocketEmit('admin:subscribe');
-    socket.emit('admin:subscribe');
+    const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('adminToken') || '') : '';
+    socket.emit('admin:subscribe', { token });
   };
   const handlePayments = (payload) => onPaymentsUpdate?.(payload);
   socket.on('connect', handleConnect);
@@ -49,7 +50,8 @@ export function subscribeAdminLive(onDashboardUpdate, onMarketUpdate) {
   const socket = connectAdminSocket();
   const handleConnect = () => {
     traceSocketEmit('admin:subscribe');
-    socket.emit('admin:subscribe');
+    const token = typeof localStorage !== 'undefined' ? (localStorage.getItem('adminToken') || '') : '';
+    socket.emit('admin:subscribe', { token });
   };
   const handleDashboard = (payload) => onDashboardUpdate?.(payload);
   const handleMarket = (payload) => onMarketUpdate?.(payload);

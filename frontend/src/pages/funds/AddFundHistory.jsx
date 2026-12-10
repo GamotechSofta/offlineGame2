@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL, fetchWithAuth } from '../../config/api';
 
 const AddFundHistory = () => {
@@ -6,14 +6,20 @@ const AddFundHistory = () => {
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState('all');
 
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = (() => {
+        try {
+            return JSON.parse(localStorage.getItem('user') || '{}') || {};
+        } catch {
+            return {};
+        }
+    })();
+    const userId = user.id || user._id || '';
 
-    useEffect(() => {
-        fetchDeposits();
-    }, []);
-
-    const fetchDeposits = async () => {
-        if (!user.id) return;
+    const fetchDeposits = useCallback(async () => {
+        if (!userId) {
+            setLoading(false);
+            return;
+        }
         try {
             setLoading(true);
             const res = await fetchWithAuth(`${API_BASE_URL}/payments/my-deposits`);
@@ -27,16 +33,20 @@ const AddFundHistory = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [userId]);
+
+    useEffect(() => {
+        fetchDeposits();
+    }, [fetchDeposits]);
 
     const getStatusBadge = (status) => {
         const styles = {
-            pending: 'bg-gray-100 text-gray-700 border border-gray-300',
-            approved: 'bg-green-100 text-green-700 border border-green-300',
-            rejected: 'bg-red-100 text-red-700 border border-red-300',
-            completed: 'bg-blue-100 text-blue-700 border border-blue-300',
+            pending: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+            approved: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30',
+            rejected: 'bg-rose-500/15 text-rose-300 border border-rose-500/30',
+            completed: 'bg-sky-500/15 text-sky-300 border border-sky-500/30',
         };
-        return styles[status] || 'bg-gray-100 text-gray-600 border border-gray-300';
+        return styles[status] || 'bg-white/10 text-slate-300 border border-white/15';
     };
 
     const formatDate = (dateString) => {
@@ -44,163 +54,129 @@ const AddFundHistory = () => {
         return date.toLocaleDateString('en-IN', {
             day: '2-digit',
             month: 'short',
-            year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
         });
     };
 
-    const filteredDeposits = filter === 'all' 
-        ? deposits 
-        : deposits.filter(d => d.status === filter);
+    const filteredDeposits = filter === 'all'
+        ? deposits
+        : deposits.filter((d) => d.status === filter);
 
     const stats = {
         total: deposits.length,
-        pending: deposits.filter(d => d.status === 'pending').length,
-        approved: deposits.filter(d => d.status === 'approved').length,
-        rejected: deposits.filter(d => d.status === 'rejected').length,
+        pending: deposits.filter((d) => d.status === 'pending').length,
+        approved: deposits.filter((d) => d.status === 'approved').length,
+        rejected: deposits.filter((d) => d.status === 'rejected').length,
     };
 
+    const totalApproved = deposits
+        .filter((d) => d.status === 'approved')
+        .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+
     return (
-        <div className="space-y-6">
-            {/* Stats */}
-            <div className="grid grid-cols-4 gap-3">
-                <div 
-                    onClick={() => setFilter('all')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'all' ? 'bg-[#1B3150] text-white border border-[#1B3150]' : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold">{stats.total}</p>
-                    <p className="text-xs">Total</p>
+        <div className="space-y-3">
+            {/* Compact Filter + Summary Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#0b0e14] p-0.5">
+                    {[
+                        { key: 'all', label: 'All', count: stats.total },
+                        { key: 'pending', label: 'Pending', count: stats.pending },
+                        { key: 'approved', label: 'Approved', count: stats.approved },
+                        { key: 'rejected', label: 'Rejected', count: stats.rejected },
+                    ].map((f) => {
+                        const active = filter === f.key;
+                        return (
+                            <button
+                                key={f.key}
+                                type="button"
+                                onClick={() => setFilter(f.key)}
+                                className={`!min-h-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                    active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                                }`}
+                            >
+                                {f.label}{f.count > 0 ? ` ${f.count}` : ''}
+                            </button>
+                        );
+                    })}
                 </div>
-                <div 
-                    onClick={() => setFilter('pending')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'pending' ? 'bg-gray-100 text-gray-700 border border-gray-300' : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold text-gray-600">{stats.pending}</p>
-                    <p className="text-xs text-gray-600">Pending</p>
-                </div>
-                <div 
-                    onClick={() => setFilter('approved')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'approved' ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold text-green-600">{stats.approved}</p>
-                    <p className="text-xs text-gray-600">Approved</p>
-                </div>
-                <div 
-                    onClick={() => setFilter('rejected')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'rejected' ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-white text-gray-700 border border-gray-200 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold text-red-600">{stats.rejected}</p>
-                    <p className="text-xs text-gray-600">Rejected</p>
+
+                <div className="rounded-xl border border-white/10 bg-[#0b0e14] px-3 py-1.5 text-xs">
+                    <span className="text-slate-400">Approved </span>
+                    <span className="font-extrabold text-emerald-400 tabular-nums">₹{totalApproved.toLocaleString('en-IN')}</span>
                 </div>
             </div>
 
-            {/* List */}
             {loading ? (
-                <div className="text-center py-8">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-green-500 mx-auto"></div>
-                    <p className="text-gray-400 mt-3">Loading history...</p>
+                <div className="rounded-xl border border-white/10 bg-[#0b0e14] py-8 text-center text-xs text-slate-400">
+                    Loading deposit history...
                 </div>
             ) : filteredDeposits.length === 0 ? (
-                <div className="text-center py-8 bg-white rounded-xl border border-gray-200">
-                    <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <p className="text-gray-600">No deposit history found</p>
+                <div className="rounded-xl border border-white/10 bg-[#0b0e14] py-8 px-4 text-center">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-300">No deposit history found</p>
                     {filter !== 'all' && (
                         <button
+                            type="button"
                             onClick={() => setFilter('all')}
-                            className="mt-2 text-gray-600 text-sm hover:text-gray-700"
+                            className="!min-h-0 mt-2 text-amber-400 text-xs font-semibold hover:text-amber-300"
                         >
                             View all deposits
                         </button>
                     )}
                 </div>
             ) : (
-                <div className="space-y-3">
-                    {filteredDeposits.map((deposit) => (
-                        <div
-                            key={deposit._id}
-                            className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm hover:shadow-md transition-shadow"
-                        >
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                                        deposit.status === 'approved' ? 'bg-green-600/20' : 
-                                        deposit.status === 'rejected' ? 'bg-red-600/20' : 'bg-yellow-600/20'
-                                    }`}>
-                                        {deposit.status === 'approved' ? (
-                                            <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                                            </svg>
-                                        ) : deposit.status === 'rejected' ? (
-                                            <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                                            </svg>
-                                        ) : (
-                                            <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
-                                        )}
-                                    </div>
-                                    <div>
-                                        <p className="text-gray-800 font-semibold">₹{deposit.amount.toLocaleString()}</p>
-                                        <p className="text-gray-500 text-xs">{formatDate(deposit.createdAt)}</p>
-                                    </div>
-                                </div>
-                                <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadge(deposit.status)}`}>
-                                    {deposit.status.charAt(0).toUpperCase() + deposit.status.slice(1)}
-                                </span>
-                            </div>
+                <>
+                    {/* Desktop Table */}
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-[#0b0e14]">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="border-b border-white/[0.08] bg-[#121722] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <th className="py-2.5 pl-3.5 pr-2">Date</th>
+                                    <th className="py-2.5 px-2.5">UTR / Ref</th>
+                                    <th className="py-2.5 px-2.5">Remarks</th>
+                                    <th className="py-2.5 px-2.5 text-right">Amount</th>
+                                    <th className="py-2.5 pl-2.5 pr-3.5 text-right">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/[0.06] text-xs">
+                                {filteredDeposits.map((deposit) => (
+                                    <tr key={deposit._id} className="hover:bg-white/[0.03] transition-colors">
+                                        <td className="py-2.5 pl-3.5 pr-2 whitespace-nowrap text-slate-300 tabular-nums">{formatDate(deposit.createdAt)}</td>
+                                        <td className="py-2.5 px-2.5 font-mono text-slate-200">{deposit.upiTransactionId || '—'}</td>
+                                        <td className="py-2.5 px-2.5 text-slate-400 max-w-[240px] truncate">{deposit.adminRemarks || '—'}</td>
+                                        <td className="py-2.5 px-2.5 text-right font-bold text-white tabular-nums">₹{Number(deposit.amount || 0).toLocaleString('en-IN')}</td>
+                                        <td className="py-2.5 pl-2.5 pr-3.5 text-right whitespace-nowrap">
+                                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${getStatusBadge(deposit.status)}`}>
+                                                {deposit.status}
+                                            </span>
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
 
-                            {/* Details */}
-                            <div className="mt-3 pt-3 border-t border-gray-100 space-y-1">
-                                {deposit.upiTransactionId && (
-                                    <p className="text-gray-600 text-sm">
-                                        <span className="text-gray-500">UTR:</span> {deposit.upiTransactionId}
-                                    </p>
-                                )}
+                    {/* Mobile Compact Cards */}
+                    <div className="md:hidden divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-[#0b0e14] overflow-hidden">
+                        {filteredDeposits.map((deposit) => (
+                            <div key={deposit._id} className="p-3 text-xs space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-white tabular-nums">₹{Number(deposit.amount || 0).toLocaleString('en-IN')}</span>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${getStatusBadge(deposit.status)}`}>
+                                        {deposit.status}
+                                    </span>
+                                </div>
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                                    <span className="font-mono truncate">{deposit.upiTransactionId ? `UTR: ${deposit.upiTransactionId}` : 'Deposit'}</span>
+                                    <span className="shrink-0 tabular-nums">{formatDate(deposit.createdAt)}</span>
+                                </div>
                                 {deposit.adminRemarks && (
-                                    <p className="text-gray-600 text-sm">
-                                        {deposit.adminRemarks}
-                                    </p>
-                                )}
-                                {deposit.processedAt && (
-                                    <p className="text-gray-500 text-xs">
-                                        Processed: {formatDate(deposit.processedAt)}
-                                    </p>
+                                    <p className="text-[11px] text-slate-300 truncate">{deposit.adminRemarks}</p>
                                 )}
                             </div>
-
-                            {/* Screenshot Preview */}
-                            {deposit.screenshotUrl && (
-                                <div className="mt-3">
-                                    <a
-                                        href={deposit.screenshotUrl.startsWith('http') 
-                                            ? deposit.screenshotUrl 
-                                            : `${API_BASE_URL}${deposit.screenshotUrl}?userId=${user?.id || ''}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-2 text-gray-600 text-sm hover:text-gray-700"
-                                    >
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                        </svg>
-                                        View Screenshot
-                                    </a>
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                </div>
+                        ))}
+                    </div>
+                </>
             )}
         </div>
     );

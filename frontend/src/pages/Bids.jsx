@@ -1,10 +1,11 @@
-import React, { startTransition, useEffect, useMemo, useState } from 'react';
+import React, { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { API_BASE_URL } from '../config/api';
 import { getRatesCurrent, getBetHistory } from '../api/bets';
 import ResultDatePicker from '../components/ResultDatePicker';
 import BetHistoryCard from '../components/BetHistoryCard';
 import { useRefreshOnMarketReset } from '../hooks/useRefreshOnMarketReset';
+import { useSectionAutoRefresh } from '../hooks/useSectionAutoRefresh';
 
 const safeParse = (raw, fallback) => {
   try {
@@ -17,28 +18,21 @@ const safeParse = (raw, fallback) => {
 const formatTxnTime = (iso) => {
   try {
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '-';
-    const date = d.toLocaleDateString('en-GB').replace(/\//g, '-');
+    if (Number.isNaN(d.getTime())) return '—';
+    const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
     const time = d
       .toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
-      .replace(/\s/g, ' ')
-      .toLowerCase();
-    return `${date} ${time}`;
+      .replace(/\s+/g, ' ')
+      .toUpperCase();
+    return `${date}, ${time}`;
   } catch {
-    return '-';
+    return '—';
   }
 };
 
 const renderBetNumber = (val) => {
   const s = (val ?? '').toString().trim();
-  if (/^\d{2}$/.test(s)) {
-    return (
-      <span className="inline-flex items-center justify-center gap-2">
-        <span>{s[0]}</span>
-        <span>{s[1]}</span>
-      </span>
-    );
-  }
+  if (/^\d{2}$/.test(s)) return `${s[0]} · ${s[1]}`;
   return s || '-';
 };
 
@@ -84,6 +78,13 @@ const labelForType = (typeRaw) => {
     halfsangam: 'Half Sangam',
     'full-sangam': 'Full Sangam',
     fullsangam: 'Full Sangam',
+    'sp-motor': 'SP Motor',
+    'dp-motor': 'DP Motor',
+    't-motor': 'T Motor',
+    'sp-common': 'SP Common',
+    'cp-common': 'CP (Common Pana)',
+    'dp-common': 'DP Common',
+    chart: 'Chart Game',
     oddeven: 'Odd Even',
     'odd-even': 'Odd Even',
   };
@@ -186,7 +187,9 @@ const Bids = () => {
         navigate('/');
         return;
       }
-    } catch (_) {}
+    } catch {
+      // ignore matchMedia error
+    }
 
     // Mobile: go to previous real page, not just switch sections.
     try {
@@ -195,25 +198,27 @@ const Bids = () => {
         navigate(prev);
         return;
       }
-    } catch (_) {}
+    } catch {
+      // ignore sessionStorage error
+    }
     navigate(-1);
   };
 
   const items = useMemo(() => ([
     {
       title: 'Bet History',
-      subtitle: 'You can view your market bet history',
+      subtitle: 'All Matka, Casino, Lottery & Games',
       color: '#f3b61b'
     },
     {
       title: 'Game Results',
-      subtitle: 'You can view your market result history',
+      subtitle: 'Daily market open & close results',
       color: '#25d366',
       iconUrl: 'https://res.cloudinary.com/dzd47mpdo/image/upload/v1769799295/result_ekwn16.png'
     },
     {
       title: 'Game Bet History',
-      subtitle: 'You can view your game bet history',
+      subtitle: 'All Casino, Lottery & Instant Games',
       color: '#60a5fa',
     },
   ]), []);
@@ -232,7 +237,6 @@ const Bids = () => {
   const tabParam = (searchParams.get('tab') || '').toString();
   const initialTitle = TAB_TO_TITLE[tabParam] || (items[0]?.title || 'Bet History');
   const [activeTitle, setActiveTitle] = useState(initialTitle);
-  const activeItem = items.find((i) => i.title === activeTitle) || items[0];
   const isBetHistoryPanel = activeTitle === 'Bet History';
   const isGameResultsPanel = activeTitle === 'Game Results';
   const rightPanelTitle = activeTitle === 'Game Results' ? 'Market Result History' : activeTitle;
@@ -241,6 +245,7 @@ const Bids = () => {
 
   // Desktop Bet History filters (desktop panel inside My Bets)
   const [isDesktopFilterOpen, setIsDesktopFilterOpen] = useState(false);
+  const [desktopSortBy, setDesktopSortBy] = useState('newest');
   const [selectedSessions, setSelectedSessions] = useState([]); // ['OPEN','CLOSE']
   const [selectedStatuses, setSelectedStatuses] = useState([]); // ['Win','Lost','Pending']
   const [selectedMarkets, setSelectedMarkets] = useState([]); // normalized market keys
@@ -275,19 +280,17 @@ const Bids = () => {
       return;
     }
     if (item?.title === 'Game Bet History') {
-      navigate('/bet-history?scope=games&title=Game%20Bet%20History');
+      navigate('/bet-history?tab=casino&title=Casino%20%26%20Games%20History');
       return;
     }
-    // keep current behavior for other items
     setActiveTitle(item.title);
   };
 
   const handleDesktopItemClick = (item) => {
     if (item?.title === 'Game Bet History') {
-      navigate('/bet-history?scope=games&title=Game%20Bet%20History');
+      navigate('/bet-history?tab=casino&title=Casino%20%26%20Games%20History');
       return;
     }
-    // Desktop: show content on right panel (no navigation)
     setActiveTitle(item.title);
   };
 
@@ -333,7 +336,7 @@ const Bids = () => {
     }
   };
 
-  const fetchHistory = async () => {
+  const fetchHistory = useCallback(async () => {
     try {
       const dateKey = toDateKeyIST(resultsDate) || toDateKeyIST(new Date());
       const res = await fetch(`${API_BASE_URL}/markets/result-history?date=${encodeURIComponent(dateKey)}`);
@@ -352,7 +355,7 @@ const Bids = () => {
     } catch {
       setResultsRows([]);
     }
-  };
+  }, [resultsDate]);
 
   const refetchAll = async () => {
     await Promise.all([fetchMarkets(true), fetchHistory()]);
@@ -373,28 +376,28 @@ const Bids = () => {
     return () => { alive = false; };
   }, []);
 
-  useEffect(() => {
-    let alive = true;
-    const refreshMarketsAndBets = async (background = false) => {
-      await fetchMarkets(background);
-      if (!alive) return;
-      const result = await getBetHistory();
-      if (!alive) return;
-      const apply = () => {
-        if (result?.success && Array.isArray(result?.data)) setApiBets(result.data);
-        else setApiBets([]);
-        setBetsLoading(false);
-      };
-      if (background) startTransition(apply);
-      else apply();
+  const refreshMarketsAndBets = useCallback(async (background = false) => {
+    await fetchMarkets(background);
+    const result = await getBetHistory();
+    const apply = () => {
+      if (result?.success && Array.isArray(result?.data)) setApiBets(result.data);
+      else setApiBets([]);
+      setBetsLoading(false);
     };
-    refreshMarketsAndBets(false);
-    const id = setInterval(() => refreshMarketsAndBets(true), 15000);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
+    if (background) startTransition(apply);
+    else apply();
   }, []);
+
+  useEffect(() => {
+    void refreshMarketsAndBets(false);
+  }, [refreshMarketsAndBets]);
+
+  useSectionAutoRefresh({
+    enabled: !!desktopUserId,
+    intervalMs: 30000,
+    immediate: false,
+    onRefresh: () => void refreshMarketsAndBets(true),
+  });
 
   const marketByName = useMemo(() => {
     const map = new Map();
@@ -410,17 +413,15 @@ const Bids = () => {
   }, [resultsDate, todayKey]);
 
   useEffect(() => {
-    let alive = true;
-    const run = async () => {
-      await fetchHistory();
-    };
-    run();
-    const id = setInterval(run, 30000);
-    return () => {
-      alive = false;
-      clearInterval(id);
-    };
-  }, [resultsDate, todayKey]);
+    void fetchHistory();
+  }, [fetchHistory, todayKey]);
+
+  useSectionAutoRefresh({
+    enabled: isGameResultsPanel,
+    intervalMs: 45000,
+    immediate: false,
+    onRefresh: () => void fetchHistory(),
+  });
 
   const desktopRows = useMemo(() => {
     return (apiBets || []).map((b, idx) => {
@@ -503,22 +504,25 @@ const Bids = () => {
       if (selectedStatuses.length > 0 && !selectedStatuses.includes(row.statusLabel)) return false;
       return true;
     });
-    const byTime = (a, b) => {
+    const byTimeDesc = (a, b) => {
       const ta = new Date(a.x?.createdAt || 0).getTime();
       const tb = new Date(b.x?.createdAt || 0).getTime();
       return tb - ta;
     };
-    const winSortRank = (state) => (state === 'won' ? 0 : state === 'lost' ? 1 : 2);
+    const winSortRank = (state) => (state === 'won' ? 0 : state === 'pending' ? 1 : 2);
     const list = [...rows];
-    if (selectedStatuses.length === 0) {
-      return list.sort(byTime);
-    }
-    return list.sort((a, b) => {
-      const d = winSortRank(a.verdict.state) - winSortRank(b.verdict.state);
-      if (d !== 0) return d;
-      return byTime(a, b);
+    list.sort((a, b) => {
+      if (desktopSortBy === 'oldest') return -byTimeDesc(a, b);
+      if (desktopSortBy === 'highest-stake') return (Number(b.points) || 0) - (Number(a.points) || 0) || byTimeDesc(a, b);
+      if (desktopSortBy === 'highest-win') return (Number(b.verdict?.payout) || 0) - (Number(a.verdict?.payout) || 0) || byTimeDesc(a, b);
+      if (desktopSortBy === 'won-first') {
+        const d = winSortRank(a.verdict.state) - winSortRank(b.verdict.state);
+        return d !== 0 ? d : byTimeDesc(a, b);
+      }
+      return byTimeDesc(a, b);
     });
-  }, [desktopRows, selectedMarkets, selectedSessions, selectedStatuses, isAnyHistoryPanel, historyScope]);
+    return list;
+  }, [desktopRows, selectedMarkets, selectedSessions, selectedStatuses, isAnyHistoryPanel, historyScope, desktopSortBy]);
 
   useEffect(() => {
     if (!isDesktopFilterOpen) return;
@@ -532,7 +536,7 @@ const Bids = () => {
   };
 
   return (
-    <div className="min-h-screen bg-white text-gray-800 pl-3 pr-3 sm:pl-4 sm:pr-4 pt-2 sm:pt-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+    <div className="min-h-screen bg-[#0d1017] text-white pl-3 pr-3 sm:pl-4 sm:pr-4 pt-2 sm:pt-3 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
       <style>{`
         .hide-scrollbar {
           scrollbar-width: none; /* Firefox */
@@ -544,107 +548,113 @@ const Bids = () => {
           height: 0;
         }
       `}</style>
-      <div className="w-full max-w-lg md:max-w-none mx-auto md:mx-0">
-        <div className="mb-6 md:grid md:grid-cols-[360px_1fr] md:gap-6 md:items-center">
-          <div className="flex items-center gap-3">
+      <div className="w-full max-w-6xl mx-auto">
+        <div className="mb-3 md:grid md:grid-cols-[280px_1fr] md:gap-5 md:items-center">
+          <div className="flex items-center gap-2.5">
             <button
               onClick={handleBack}
-              className="w-10 h-10 rounded-full bg-gray-100 border border-gray-300 flex items-center justify-center text-gray-700 hover:bg-gray-200 active:scale-95 transition"
+              className="!min-h-0 w-9 h-9 rounded-full bg-[#121722] border border-white/15 flex items-center justify-center text-white hover:border-amber-400/50 active:scale-95 transition"
               aria-label="Back"
             >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
               </svg>
             </button>
-            <h1 className="text-xl sm:text-2xl font-bold">My Bets</h1>
+            <h1 className="text-base sm:text-xl font-extrabold text-white">My Bets</h1>
           </div>
 
-          <div className="hidden md:flex flex-col items-stretch gap-3 px-1 min-w-0">
-            <div className="flex items-center justify-between gap-4 min-w-0">
-              <div className="text-2xl font-extrabold text-gray-900 truncate min-w-0">{rightPanelTitle}</div>
-              {isGameResultsPanel ? (
-                <div className="w-[320px] shrink-0">
-                  <ResultDatePicker
-                    value={resultsDate}
-                    onChange={setResultsDate}
-                    maxDate={new Date()}
-                    label="Select Date"
-                    buttonClassName="px-4 py-2 rounded-full bg-white border border-gray-200 text-gray-800 font-bold text-sm shadow-sm hover:border-gray-400 transition-colors"
-                  />
+          <div className="hidden md:flex flex-wrap items-center justify-between gap-2 min-w-0">
+            <div className="text-lg font-extrabold text-white truncate">{rightPanelTitle}</div>
+            {isGameResultsPanel ? (
+              <div className="w-[260px] shrink-0">
+                <ResultDatePicker
+                  value={resultsDate}
+                  onChange={setResultsDate}
+                  maxDate={new Date()}
+                  label=""
+                  buttonClassName="px-3.5 py-1.5 rounded-xl bg-[#121722] border border-white/15 text-amber-300 font-bold text-xs shadow-sm hover:border-amber-400 transition-colors"
+                />
+              </div>
+            ) : isAnyHistoryPanel ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#121722] p-0.5">
+                  {[
+                    { key: 'all', label: 'All', statuses: [] },
+                    { key: 'win', label: 'Won', statuses: ['Win'] },
+                    { key: 'lost', label: 'Lost', statuses: ['Lost'] },
+                    { key: 'pending', label: 'Pending', statuses: ['Pending'] },
+                  ].map(({ key, label, statuses }) => {
+                    const isAll = key === 'all';
+                    const active = isAll
+                      ? selectedStatuses.length === 0
+                      : selectedStatuses.length === 1 && selectedStatuses[0] === statuses[0];
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => setSelectedStatuses(statuses)}
+                        className={`!min-h-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                          active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
-              ) : isAnyHistoryPanel ? (
+                <select
+                  value={desktopSortBy}
+                  onChange={(e) => setDesktopSortBy(e.target.value)}
+                  aria-label="Sort bets"
+                  className="h-8 rounded-xl border border-white/10 bg-[#121722] px-2.5 text-xs font-semibold text-amber-300 focus:border-amber-400 focus:outline-none"
+                >
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                  <option value="won-first">Won First</option>
+                  <option value="highest-stake">Highest Stake</option>
+                  <option value="highest-win">Highest Win</option>
+                </select>
                 <button
                   type="button"
                   onClick={() => setIsDesktopFilterOpen(true)}
-                  className="shrink-0 px-4 py-2 rounded-lg border-2 border-[#1B3150] text-[#1B3150] font-bold text-sm shadow-sm hover:bg-[#1B3150]/5 transition-colors"
-                  aria-label="More filters"
-                  title="Open / Close, markets, Pending"
+                  className="!min-h-0 h-8 shrink-0 px-3 rounded-xl border border-white/15 bg-[#121722] text-slate-200 font-semibold text-xs hover:border-amber-400/50 hover:text-amber-300 transition-colors"
                 >
-                  Filter By
+                  Markets
                 </button>
-              ) : null}
-            </div>
-            {isAnyHistoryPanel ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">Result</span>
-                {[
-                  { key: 'all', label: 'All', statuses: [] },
-                  { key: 'win', label: 'Win', statuses: ['Win'] },
-                  { key: 'lost', label: 'Lost', statuses: ['Lost'] },
-                ].map(({ key, label, statuses }) => {
-                  const isAll = key === 'all';
-                  const active = isAll
-                    ? selectedStatuses.length === 0
-                    : selectedStatuses.length === 1 && selectedStatuses[0] === statuses[0];
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setSelectedStatuses(statuses)}
-                      className={`min-h-[40px] px-4 rounded-xl text-sm font-bold border-2 transition-colors ${
-                        active
-                          ? 'bg-[#1B3150] border-[#1B3150] text-white shadow-sm'
-                          : 'bg-white border-gray-300 text-[#1B3150] hover:border-[#1B3150]/40 hover:bg-gray-50'
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
               </div>
             ) : null}
           </div>
         </div>
 
-        {/* Mobile: same list layout */}
-        <div className="space-y-4 md:hidden">
+        {/* Mobile: compact list layout */}
+        <div className="space-y-2.5 md:hidden">
           {items.map((item) => (
             <div
               key={item.title}
               onClick={() => handleMobileItemClick(item)}
-              className="bg-white border border-gray-200 rounded-2xl p-4 flex items-center justify-between shadow-md"
+              className="bg-[#121722] border border-white/10 rounded-xl p-3 flex items-center justify-between hover:border-amber-400/40 transition-colors cursor-pointer"
             >
-              <div className="flex items-center gap-4">
+              <div className="flex items-center gap-3 min-w-0">
                 <div
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-black shadow-[0_10px_20px_rgba(0,0,0,0.35)]"
+                  className="w-10 h-10 rounded-full flex items-center justify-center text-black shrink-0"
                   style={{ backgroundColor: item.color }}
                 >
                   {item.iconUrl ? (
-                    <img src={item.iconUrl} alt={item.title} className="w-7 h-7 object-contain" />
+                    <img src={item.iconUrl} alt={item.title} className="w-5 h-5 object-contain" />
                   ) : (
-                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                       <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2" />
                       <circle cx="12" cy="12" r="8" />
                     </svg>
                   )}
                 </div>
-                <div>
-                  <p className="text-base sm:text-lg font-semibold text-gray-900">{item.title}</p>
-                  <p className="text-xs sm:text-sm text-gray-600">{item.subtitle}</p>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-white truncate">{item.title}</p>
+                  <p className="text-xs text-slate-400 truncate">{item.subtitle}</p>
                 </div>
               </div>
-              <div className="w-9 h-9 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center text-gray-600">
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <div className="w-8 h-8 rounded-full bg-[#0b0e14] border border-white/15 flex items-center justify-center text-amber-400 shrink-0">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
                 </svg>
               </div>
@@ -652,9 +662,9 @@ const Bids = () => {
           ))}
         </div>
 
-        {/* Desktop: sidebar-style list */}
-        <div className="hidden md:grid md:grid-cols-[360px_1fr] md:gap-6 md:items-start">
-          <aside className="md:sticky md:top-[96px] space-y-3 md:space-y-5">
+        {/* Desktop: compact sidebar + data-rich right panel */}
+        <div className="hidden md:grid md:grid-cols-[280px_1fr] md:gap-5 md:items-start">
+          <aside className="md:sticky md:top-[84px] space-y-2">
             {items.map((item) => {
               const active = item.title === activeTitle;
               return (
@@ -662,33 +672,33 @@ const Bids = () => {
                   key={item.title}
                   type="button"
                   onClick={() => handleDesktopItemClick(item)}
-                  className={`w-full text-left bg-white border rounded-2xl p-4 md:p-5 flex items-center justify-between shadow-md transition-colors ${
-                    active ? 'border-[#1B3150] bg-gray-50' : 'border-gray-200 hover:border-gray-300'
+                  className={`w-full text-left bg-[#121722] border rounded-xl p-3 flex items-center justify-between transition-colors ${
+                    active ? 'border-amber-400/70 bg-[#171d2b]' : 'border-white/10 hover:border-amber-400/40'
                   }`}
                 >
-                  <div className="flex items-center gap-4">
+                  <div className="flex items-center gap-3 min-w-0">
                     <div
-                      className="w-12 h-12 rounded-full flex items-center justify-center text-black shadow-[0_10px_20px_rgba(0,0,0,0.35)]"
+                      className="w-9 h-9 rounded-full flex items-center justify-center text-black shrink-0"
                       style={{ backgroundColor: item.color }}
                     >
                       {item.iconUrl ? (
-                        <img src={item.iconUrl} alt={item.title} className="w-6 h-6 object-contain" />
+                        <img src={item.iconUrl} alt={item.title} className="w-5 h-5 object-contain" />
                       ) : (
-                        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2" />
                           <circle cx="12" cy="12" r="8" />
                         </svg>
                       )}
                     </div>
                     <div className="min-w-0">
-                      <p className="text-base font-semibold text-gray-900 truncate">{item.title}</p>
-                      <p className="text-xs text-gray-600 truncate">{item.subtitle}</p>
+                      <p className="text-sm font-bold text-white truncate">{item.title}</p>
+                      <p className="text-[11px] text-slate-400 truncate">{item.subtitle}</p>
                     </div>
                   </div>
-                  <div className={`w-9 h-9 rounded-full border flex items-center justify-center ${
-                    active ? 'bg-gray-100 border-gray-400 text-[#1B3150]' : 'bg-gray-50 border-gray-200 text-gray-600'
+                  <div className={`w-7 h-7 rounded-full border flex items-center justify-center shrink-0 ${
+                    active ? 'bg-amber-500 border-amber-500 text-slate-950' : 'bg-[#0b0e14] border-white/15 text-slate-400'
                   }`}>
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
                     </svg>
                   </div>
@@ -697,100 +707,88 @@ const Bids = () => {
             })}
           </aside>
 
-          <main
-            className={
-              (isAnyHistoryPanel || isGameResultsPanel)
-                ? 'bg-transparent border-0 shadow-none p-0'
-                : 'rounded-2xl bg-white border border-gray-200 shadow-md p-6'
-            }
-          >
-            {(isAnyHistoryPanel || isGameResultsPanel) ? null : (
-              <div className="flex items-center justify-center gap-4">
-                <div
-                  className="w-14 h-14 rounded-full flex items-center justify-center text-black shadow-[0_10px_20px_rgba(0,0,0,0.35)]"
-                  style={{ backgroundColor: activeItem?.color || '#f3b61b' }}
-                >
-                  {activeItem?.iconUrl ? (
-                    <img src={activeItem.iconUrl} alt={activeItem.title} className="w-7 h-7 object-contain" />
-                  ) : (
-                    <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2" />
-                      <circle cx="12" cy="12" r="8" />
-                    </svg>
-                  )}
-                </div>
-                <div className="min-w-0 text-center">
-                  <div className="text-xl font-bold text-gray-900 truncate">{activeItem?.title}</div>
-                  <div className="text-sm text-gray-600">{activeItem?.subtitle}</div>
-                </div>
-              </div>
-            )}
-
+          <main className="bg-transparent border-0 p-0">
             {isAnyHistoryPanel ? (
-              <div className={isAnyHistoryPanel ? 'mt-0' : 'mt-6'}>
-                <div className="max-h-[calc(100vh-220px)] overflow-y-auto hide-scrollbar">
-                  {betsLoading ? (
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-gray-600 text-sm">
-                      Loading bets...
-                    </div>
-                  ) : desktopUserId && filteredDesktopRows.length === 0 ? (
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-gray-600 text-sm">
-                      No bets found.
-                    </div>
-                  ) : !desktopUserId ? (
-                    <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-gray-600 text-sm">
-                      Please login to see your bet history.
-                    </div>
-                  ) : (
-                    <div className="rounded-2xl bg-gray-50 border-2 border-gray-200 p-3 sm:p-4">
-                      <div className="grid grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3">
-                        {filteredDesktopRows.map(({ x, r, idx, betValue, gameType, points, session, market, verdict, statusLabel }, i) => (
-                          <BetHistoryCard
-                            key={`${x.id}-${r?.id ?? idx}`}
-                            index={i + 1}
-                            betId={r?.id ?? x.id}
-                            session={session}
-                            marketTitle={market.toUpperCase()}
-                            gameLabel={shortGameLabel(gameType)}
-                            betValue={betValue}
-                            betAmount={points}
-                            winPayout={verdict.payout}
-                            statusLabel={statusLabel}
-                            timeFormatted={formatTxnTime(x?.createdAt)}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
+              <div className="max-h-[calc(100vh-175px)] overflow-y-auto hide-scrollbar rounded-xl border border-white/10 bg-[#121722]">
+                {betsLoading ? (
+                  <div className="py-8 text-center text-xs text-slate-400">Loading bets...</div>
+                ) : !desktopUserId ? (
+                  <div className="py-8 text-center text-xs text-slate-400">Please login to see your bet history.</div>
+                ) : filteredDesktopRows.length === 0 ? (
+                  <div className="py-10 text-center text-xs text-slate-400">No bets found for selected filter.</div>
+                ) : (
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-white/[0.08] bg-[#0b0e14] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                        <th className="py-2.5 pl-3.5 pr-2 w-10">#</th>
+                        <th className="py-2.5 px-2.5">Time</th>
+                        <th className="py-2.5 px-2.5">Market</th>
+                        <th className="py-2.5 px-2.5">Session / Pick</th>
+                        <th className="py-2.5 px-2.5 text-right">Stake</th>
+                        <th className="py-2.5 px-2.5 text-right">Win</th>
+                        <th className="py-2.5 pl-2.5 pr-3.5 text-right">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-white/[0.06] text-xs">
+                      {filteredDesktopRows.slice(0, 100).map(({ x, r, idx, betValue, gameType, points, session, market, verdict, statusLabel }, i) => {
+                        const st = statusLabel === 'Win' ? 'won' : statusLabel === 'Lost' ? 'lost' : 'pending';
+                        const badgeCls =
+                          st === 'won'
+                            ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
+                            : st === 'lost'
+                              ? 'border-rose-400/40 bg-rose-500/15 text-rose-300'
+                              : 'border-amber-400/40 bg-amber-500/15 text-amber-300';
+                        return (
+                          <tr key={`${x.id}-${r?.id ?? idx}`} className="hover:bg-white/[0.03] transition-colors">
+                            <td className="py-2.5 pl-3.5 pr-2 font-mono text-[11px] text-slate-500 tabular-nums">{i + 1}</td>
+                            <td className="py-2.5 px-2.5 whitespace-nowrap text-slate-300 tabular-nums">{formatTxnTime(x?.createdAt)}</td>
+                            <td className="py-2.5 px-2.5 max-w-[180px]">
+                              <div className="font-bold text-white uppercase truncate">{market}</div>
+                              <div className="text-[11px] text-slate-400 truncate">{shortGameLabel(gameType)}</div>
+                            </td>
+                            <td className="py-2.5 px-2.5 whitespace-nowrap">
+                              <span className="font-bold text-amber-300 tabular-nums mr-1.5">{betValue}</span>
+                              {session && <span className="text-[10px] text-slate-400 uppercase">({session})</span>}
+                            </td>
+                            <td className="py-2.5 px-2.5 text-right whitespace-nowrap font-semibold text-white tabular-nums">
+                              ₹{Number(points || 0).toLocaleString('en-IN')}
+                            </td>
+                            <td className={`py-2.5 px-2.5 text-right whitespace-nowrap font-bold tabular-nums ${st === 'won' ? 'text-emerald-400' : 'text-slate-500'}`}>
+                              {st === 'won' ? `₹${Number(verdict.payout || 0).toLocaleString('en-IN')}` : '—'}
+                            </td>
+                            <td className="py-2.5 pl-2.5 pr-3.5 text-right whitespace-nowrap">
+                              <span className={`inline-block rounded-full border px-2 py-0.5 text-[10px] font-bold uppercase ${badgeCls}`}>
+                                {st === 'won' ? 'Won' : statusLabel}
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
               </div>
             ) : activeTitle === 'Game Results' ? (
-              <div className="mt-3">
-                <div className="max-h-[calc(100vh-260px)] overflow-y-auto hide-scrollbar">
-                  {resultsRows.length === 0 ? (
-                    <div className="rounded-2xl border border-gray-200 bg-white p-6 text-center text-gray-600">
-                      No markets found.
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {resultsRows.map((r) => (
-                        <div
-                          key={r.id}
-                          className="rounded-2xl bg-white border border-gray-200 px-5 py-4 shadow-md flex items-center justify-between gap-4"
-                        >
-                          <div className="font-extrabold tracking-wide text-gray-900 truncate">{r.name.toUpperCase()}</div>
-                          <div className="font-extrabold tracking-wide text-gray-600 shrink-0">{r.result}</div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
+              <div className="max-h-[calc(100vh-175px)] overflow-y-auto hide-scrollbar">
+                {resultsRows.length === 0 ? (
+                  <div className="rounded-xl border border-white/10 bg-[#121722] py-8 text-center text-xs text-slate-400">
+                    No markets found.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                    {resultsRows.map((r) => (
+                      <div
+                        key={r.id}
+                        className="rounded-xl bg-[#121722] border border-[#5a542c]/70 px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      >
+                        <div className="text-xs sm:text-sm font-extrabold tracking-wide text-white truncate">{r.name.toUpperCase()}</div>
+                        <div className="text-sm font-extrabold tracking-wider text-[#e5484d] tabular-nums shrink-0">{r.result}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            ) : (
-              <div className="mt-6 text-gray-600 text-sm">
-                Select an item from the left menu. We will add the actual pages/content here next.
-              </div>
-            )}
+            ) : null}
           </main>
         </div>
       </div>
@@ -800,33 +798,33 @@ const Bids = () => {
         <div className="fixed inset-0 z-[999] hidden md:flex items-center justify-center px-3 sm:px-4">
           <button
             type="button"
-            className="absolute inset-0 bg-black/60"
+            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
             aria-label="Close filter"
             onClick={() => setIsDesktopFilterOpen(false)}
           />
 
-          <div className="relative w-full max-w-md rounded-[28px] overflow-hidden shadow-xl border border-gray-200 bg-white">
-            <div className="bg-[#1B3150] text-white text-center py-4 text-2xl font-extrabold border-b border-gray-300">
+          <div className="relative w-full max-w-md rounded-[28px] overflow-hidden shadow-2xl border border-white/15 bg-[#121722]">
+            <div className="bg-[#0b0e14] text-amber-400 text-center py-4 text-2xl font-extrabold border-b border-white/10">
               Filter Type
             </div>
 
-            <div className="bg-white text-gray-800">
+            <div className="bg-[#121722] text-white">
               <div className="px-5 py-4 max-h-[70vh] overflow-y-auto">
-                <div className="text-lg font-bold text-gray-600 mb-3">By Game Type</div>
+                <div className="text-lg font-bold text-slate-300 mb-3">By Game Type</div>
                 <div className="flex items-center justify-around gap-6 pb-4">
-                  <label className="flex items-center gap-3 text-base sm:text-lg">
+                  <label className="flex items-center gap-3 text-base sm:text-lg text-slate-200">
                     <input
                       type="checkbox"
-                      className="w-6 h-6 accent-[#1B3150]"
+                      className="w-6 h-6 accent-amber-500"
                       checked={draftSessions.includes('OPEN')}
                       onChange={() => toggleDraft(draftSessions, 'OPEN', setDraftSessions)}
                     />
                     Open
                   </label>
-                  <label className="flex items-center gap-3 text-base sm:text-lg">
+                  <label className="flex items-center gap-3 text-base sm:text-lg text-slate-200">
                     <input
                       type="checkbox"
-                      className="w-6 h-6 accent-[#1B3150]"
+                      className="w-6 h-6 accent-amber-500"
                       checked={draftSessions.includes('CLOSE')}
                       onChange={() => toggleDraft(draftSessions, 'CLOSE', setDraftSessions)}
                     />
@@ -834,15 +832,15 @@ const Bids = () => {
                   </label>
                 </div>
 
-                <div className="h-px bg-gray-200 my-3" />
+                <div className="h-px bg-white/10 my-3" />
 
-                <div className="text-lg font-bold text-gray-600 mb-3">By Winning Status</div>
+                <div className="text-lg font-bold text-slate-300 mb-3">By Winning Status</div>
                 <div className="flex items-center justify-around gap-3 pb-4">
                   {['Win', 'Lost', 'Pending'].map((s) => (
-                    <label key={s} className="flex items-center gap-3 text-base sm:text-lg">
+                    <label key={s} className="flex items-center gap-3 text-base sm:text-lg text-slate-200">
                       <input
                         type="checkbox"
-                        className="w-6 h-6 accent-[#1B3150]"
+                        className="w-6 h-6 accent-amber-500"
                         checked={draftStatuses.includes(s)}
                         onChange={() => toggleDraft(draftStatuses, s, setDraftStatuses)}
                       />
@@ -851,22 +849,22 @@ const Bids = () => {
                   ))}
                 </div>
 
-                <div className="h-px bg-gray-200 my-3" />
+                <div className="h-px bg-white/10 my-3" />
 
-                <div className="text-lg font-bold text-gray-600 mb-3">By Games</div>
+                <div className="text-lg font-bold text-slate-300 mb-3">By Games</div>
                 <div className="space-y-3 pb-2">
                   {marketOptions.map((name) => (
                     <label
                       key={name.key}
-                      className="flex items-center gap-4 bg-gray-50 rounded-xl border border-gray-200 shadow-sm px-4 py-4 hover:border-gray-400 transition-colors"
+                      className="flex items-center gap-4 bg-[#0b0e14] rounded-xl border border-white/10 shadow-sm px-4 py-4 hover:border-amber-400/50 transition-colors"
                     >
                       <input
                         type="checkbox"
-                        className="w-6 h-6 accent-[#1B3150]"
+                        className="w-6 h-6 accent-amber-500"
                         checked={draftMarkets.includes(name.key)}
                         onChange={() => toggleDraft(draftMarkets, name.key, setDraftMarkets)}
                       />
-                      <span className="text-sm sm:text-base font-semibold tracking-wide text-gray-800">
+                      <span className="text-sm sm:text-base font-semibold tracking-wide text-white">
                         {name.label.toUpperCase()}
                       </span>
                     </label>
@@ -874,12 +872,12 @@ const Bids = () => {
                 </div>
               </div>
 
-              <div className="px-5 pb-5 pt-3">
+              <div className="px-5 pb-5 pt-3 border-t border-white/10">
                 <div className="grid grid-cols-2 gap-4">
                   <button
                     type="button"
                     onClick={() => setIsDesktopFilterOpen(false)}
-                    className="rounded-full bg-gray-100 border border-gray-300 text-gray-800 font-bold py-4 text-base sm:text-lg shadow-md active:scale-[0.99] hover:border-gray-400 transition-colors"
+                    className="rounded-full bg-[#0b0e14] border border-white/15 text-slate-300 font-bold py-4 text-base sm:text-lg shadow-md active:scale-[0.99] hover:border-white/30 transition-colors"
                   >
                     Cancel
                   </button>
@@ -891,7 +889,7 @@ const Bids = () => {
                       setSelectedMarkets(draftMarkets);
                       setIsDesktopFilterOpen(false);
                     }}
-                    className="rounded-full bg-[#1B3150] text-white font-extrabold py-4 text-base sm:text-lg shadow-md active:scale-[0.99] hover:bg-[#152842] transition-colors"
+                    className="rounded-full bg-amber-500 text-slate-950 font-extrabold py-4 text-base sm:text-lg shadow-md active:scale-[0.99] hover:bg-amber-400 transition-colors"
                   >
                     Filter
                   </button>

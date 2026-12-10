@@ -193,7 +193,7 @@ const EasyModeBid = ({
 
     const labelKey = label?.split(' ').pop() || 'Number';
     const showInvalidNumberStyle = maxLength === 3;
-    const isNumberComplete = !!inputNumber && (!!maxLength ? String(inputNumber).length === maxLength : true);
+    const isNumberComplete = !!inputNumber && (maxLength ? String(inputNumber).length === maxLength : true);
     const isNumberInvalid = showInvalidNumberStyle && isNumberComplete && !isValid(inputNumber);
 
     const pointsBySum = useMemo(() => {

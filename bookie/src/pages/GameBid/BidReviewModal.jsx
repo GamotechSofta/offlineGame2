@@ -187,7 +187,7 @@ const BidReviewModal = ({
       </head>
       <body>
         ${printContents}
-        <script>window.onload = function() { window.print(); window.close(); }<\/script>
+        <script>window.onload = function() { window.print(); window.close(); }${'</'}script>
       </body>
       </html>
     `);

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL, fetchWithAuth } from '../../config/api';
 
 const WithdrawFundHistory = () => {
@@ -6,14 +6,20 @@ const WithdrawFundHistory = () => {
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState('all');
 
-    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const user = (() => {
+        try {
+            return JSON.parse(localStorage.getItem('user') || '{}') || {};
+        } catch {
+            return {};
+        }
+    })();
+    const userId = user.id || user._id || '';
 
-    useEffect(() => {
-        fetchWithdrawals();
-    }, []);
-
-    const fetchWithdrawals = async () => {
-        if (!user.id) return;
+    const fetchWithdrawals = useCallback(async () => {
+        if (!userId) {
+            setLoading(false);
+            return;
+        }
         try {
             setLoading(true);
             const res = await fetchWithAuth(`${API_BASE_URL}/payments/my-withdrawals`);
@@ -27,16 +33,20 @@ const WithdrawFundHistory = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [userId]);
+
+    useEffect(() => {
+        fetchWithdrawals();
+    }, [fetchWithdrawals]);
 
     const getStatusBadge = (status) => {
         const styles = {
-            pending: 'bg-gray-100 text-[#1B3150] border border-gray-400',
-            approved: 'bg-green-100 text-green-700 border border-green-300',
-            rejected: 'bg-red-100 text-red-700 border border-red-300',
-            completed: 'bg-blue-100 text-blue-700 border border-blue-300',
+            pending: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+            approved: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30',
+            rejected: 'bg-rose-500/15 text-rose-300 border border-rose-500/30',
+            completed: 'bg-sky-500/15 text-sky-300 border border-sky-500/30',
         };
-        return styles[status] || 'bg-gray-100 text-gray-600 border border-gray-300';
+        return styles[status] || 'bg-white/10 text-slate-300 border border-white/15';
     };
 
     const formatDate = (dateString) => {
@@ -44,170 +54,138 @@ const WithdrawFundHistory = () => {
         return date.toLocaleDateString('en-IN', {
             day: '2-digit',
             month: 'short',
-            year: 'numeric',
             hour: '2-digit',
             minute: '2-digit',
         });
     };
 
-    const filteredWithdrawals = filter === 'all' 
-        ? withdrawals 
-        : withdrawals.filter(w => w.status === filter);
+    const filteredWithdrawals = filter === 'all'
+        ? withdrawals
+        : withdrawals.filter((w) => w.status === filter);
 
     const stats = {
         total: withdrawals.length,
-        pending: withdrawals.filter(w => w.status === 'pending').length,
-        approved: withdrawals.filter(w => w.status === 'approved').length,
-        rejected: withdrawals.filter(w => w.status === 'rejected').length,
+        pending: withdrawals.filter((w) => w.status === 'pending').length,
+        approved: withdrawals.filter((w) => w.status === 'approved').length,
+        rejected: withdrawals.filter((w) => w.status === 'rejected').length,
     };
 
     const totalWithdrawn = withdrawals
-        .filter(w => w.status === 'approved')
-        .reduce((sum, w) => sum + w.amount, 0);
+        .filter((w) => w.status === 'approved')
+        .reduce((sum, w) => sum + (Number(w.amount) || 0), 0);
 
     return (
-        <div className="space-y-6">
-            {/* Total Withdrawn */}
-            <div className="bg-gradient-to-r from-gray-50 to-gray-100 rounded-2xl p-5 border border-gray-300">
-                <p className="text-gray-600 text-sm">Total Withdrawn</p>
-                <p className="text-3xl font-bold text-[#1B3150]">₹{totalWithdrawn.toLocaleString()}</p>
-            </div>
+        <div className="space-y-3">
+            {/* Compact Filter + Summary Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#0b0e14] p-0.5">
+                    {[
+                        { key: 'all', label: 'All', count: stats.total },
+                        { key: 'pending', label: 'Pending', count: stats.pending },
+                        { key: 'approved', label: 'Approved', count: stats.approved },
+                        { key: 'rejected', label: 'Rejected', count: stats.rejected },
+                    ].map((f) => {
+                        const active = filter === f.key;
+                        return (
+                            <button
+                                key={f.key}
+                                type="button"
+                                onClick={() => setFilter(f.key)}
+                                className={`!min-h-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                                    active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                                }`}
+                            >
+                                {f.label}{f.count > 0 ? ` ${f.count}` : ''}
+                            </button>
+                        );
+                    })}
+                </div>
 
-            {/* Stats */}
-            <div className="grid grid-cols-4 gap-3">
-                <div 
-                    onClick={() => setFilter('all')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'all' ? 'bg-[#1B3150] text-white border border-[#1B3150]' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold">{stats.total}</p>
-                    <p className="text-xs">Total</p>
-                </div>
-                <div 
-                    onClick={() => setFilter('pending')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'pending' ? 'bg-gray-100 text-[#1B3150] border border-gray-400' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold text-[#1B3150]">{stats.pending}</p>
-                    <p className="text-xs text-gray-600">Pending</p>
-                </div>
-                <div 
-                    onClick={() => setFilter('approved')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'approved' ? 'bg-green-100 text-green-700 border border-green-300' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold text-green-600">{stats.approved}</p>
-                    <p className="text-xs text-gray-600">Approved</p>
-                </div>
-                <div 
-                    onClick={() => setFilter('rejected')}
-                    className={`p-3 rounded-xl text-center cursor-pointer transition-colors ${
-                        filter === 'rejected' ? 'bg-red-100 text-red-700 border border-red-300' : 'bg-white text-gray-700 border border-gray-300 hover:bg-gray-50'
-                    }`}
-                >
-                    <p className="text-lg font-bold text-red-600">{stats.rejected}</p>
-                    <p className="text-xs text-gray-600">Rejected</p>
+                <div className="rounded-xl border border-white/10 bg-[#0b0e14] px-3 py-1.5 text-xs">
+                    <span className="text-slate-400">Withdrawn </span>
+                    <span className="font-extrabold text-amber-400 tabular-nums">₹{totalWithdrawn.toLocaleString('en-IN')}</span>
                 </div>
             </div>
 
-            {/* List */}
             {loading ? (
-                <div className="text-center py-8">
-                    <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-red-500 mx-auto"></div>
-                    <p className="text-gray-400 mt-3">Loading history...</p>
+                <div className="rounded-xl border border-white/10 bg-[#0b0e14] py-8 text-center text-xs text-slate-400">
+                    Loading withdrawal history...
                 </div>
             ) : filteredWithdrawals.length === 0 ? (
-                <div className="text-center py-8 bg-white rounded-xl border border-gray-300">
-                    <svg className="w-16 h-16 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    <p className="text-gray-600">No withdrawal history found</p>
+                <div className="rounded-xl border border-white/10 bg-[#0b0e14] py-8 px-4 text-center">
+                    <p className="text-xs sm:text-sm font-semibold text-slate-300">No withdrawal history found</p>
                     {filter !== 'all' && (
                         <button
+                            type="button"
                             onClick={() => setFilter('all')}
-                            className="mt-2 text-[#1B3150] text-sm hover:text-[#1B3150]"
+                            className="!min-h-0 mt-2 text-amber-400 text-xs font-semibold hover:text-amber-300"
                         >
                             View all withdrawals
                         </button>
                     )}
                 </div>
             ) : (
-                <div className="space-y-3">
-                    {filteredWithdrawals.map((withdrawal) => (
-                        <div
-                            key={withdrawal._id}
-                            className="bg-white rounded-xl p-4 border border-gray-300 shadow-sm hover:shadow-md transition-shadow"
-                        >
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-3">
-                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                                        withdrawal.status === 'approved' ? 'bg-green-600/20' : 
-                                        withdrawal.status === 'rejected' ? 'bg-red-600/20' : 'bg-yellow-600/20'
-                                    }`}>
-                                        {withdrawal.status === 'approved' ? (
-                                            <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-                                            </svg>
-                                        ) : withdrawal.status === 'rejected' ? (
-                                            <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
-                                            </svg>
-                                        ) : (
-                                            <svg className="w-5 h-5 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                            </svg>
-                                        )}
-                                    </div>
-                                    <div>
-                                        <p className="text-gray-800 font-semibold">₹{withdrawal.amount.toLocaleString()}</p>
-                                        <p className="text-gray-500 text-xs">{formatDate(withdrawal.createdAt)}</p>
-                                    </div>
+                <>
+                    {/* Desktop Table */}
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-[#0b0e14]">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="border-b border-white/[0.08] bg-[#121722] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                                    <th className="py-2.5 pl-3.5 pr-2">Date</th>
+                                    <th className="py-2.5 px-2.5">Account / UPI</th>
+                                    <th className="py-2.5 px-2.5">Remarks</th>
+                                    <th className="py-2.5 px-2.5 text-right">Amount</th>
+                                    <th className="py-2.5 pl-2.5 pr-3.5 text-right">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-white/[0.06] text-xs">
+                                {filteredWithdrawals.map((w) => {
+                                    const accountText = w.bankDetailId
+                                        ? w.bankDetailId.upiId
+                                            ? `UPI: ${w.bankDetailId.upiId}`
+                                            : `${w.bankDetailId.bankName || 'Bank'} ****${w.bankDetailId.accountNumber?.slice(-4) || ''}`
+                                        : '—';
+                                    return (
+                                        <tr key={w._id} className="hover:bg-white/[0.03] transition-colors">
+                                            <td className="py-2.5 pl-3.5 pr-2 whitespace-nowrap text-slate-300 tabular-nums">{formatDate(w.createdAt)}</td>
+                                            <td className="py-2.5 px-2.5 text-slate-200 max-w-[220px] truncate">{accountText}</td>
+                                            <td className="py-2.5 px-2.5 text-slate-400 max-w-[220px] truncate">{w.adminRemarks || '—'}</td>
+                                            <td className="py-2.5 px-2.5 text-right font-bold text-white tabular-nums">₹{Number(w.amount || 0).toLocaleString('en-IN')}</td>
+                                            <td className="py-2.5 pl-2.5 pr-3.5 text-right whitespace-nowrap">
+                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${getStatusBadge(w.status)}`}>
+                                                    {w.status}
+                                                </span>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Mobile Compact Cards */}
+                    <div className="md:hidden divide-y divide-white/[0.06] rounded-xl border border-white/10 bg-[#0b0e14] overflow-hidden">
+                        {filteredWithdrawals.map((w) => (
+                            <div key={w._id} className="p-3 text-xs space-y-1">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-white tabular-nums">₹{Number(w.amount || 0).toLocaleString('en-IN')}</span>
+                                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold capitalize ${getStatusBadge(w.status)}`}>
+                                        {w.status}
+                                    </span>
                                 </div>
-                                <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusBadge(withdrawal.status)}`}>
-                                    {withdrawal.status.charAt(0).toUpperCase() + withdrawal.status.slice(1)}
-                                </span>
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
+                                    <span className="truncate">
+                                        {w.bankDetailId?.upiId || (w.bankDetailId?.bankName ? `${w.bankDetailId.bankName} ****${w.bankDetailId.accountNumber?.slice(-4) || ''}` : 'Withdrawal')}
+                                    </span>
+                                    <span className="shrink-0 tabular-nums">{formatDate(w.createdAt)}</span>
+                                </div>
+                                {w.adminRemarks && (
+                                    <p className="text-[11px] text-slate-300 truncate">{w.adminRemarks}</p>
+                                )}
                             </div>
-
-                            {/* Bank Details */}
-                            {withdrawal.bankDetailId && (
-                                <div className="mt-3 pt-3 border-t border-gray-100">
-                                    <p className="text-gray-600 text-sm">
-                                        <span className="text-gray-500">To:</span> {withdrawal.bankDetailId.accountHolderName}
-                                    </p>
-                                    {withdrawal.bankDetailId.bankName && (
-                                        <p className="text-gray-500 text-xs">
-                                            {withdrawal.bankDetailId.bankName} - ****{withdrawal.bankDetailId.accountNumber?.slice(-4)}
-                                        </p>
-                                    )}
-                                    {withdrawal.bankDetailId.upiId && (
-                                        <p className="text-gray-500 text-xs">
-                                            UPI: {withdrawal.bankDetailId.upiId}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-
-                            {/* Admin Remarks */}
-                            {(withdrawal.adminRemarks || withdrawal.processedAt) && (
-                                <div className="mt-2 pt-2 border-t border-gray-100 space-y-1">
-                                    {withdrawal.adminRemarks && (
-                                        <p className="text-gray-600 text-sm">
-                                            <span className="text-gray-500">Admin:</span> {withdrawal.adminRemarks}
-                                        </p>
-                                    )}
-                                    {withdrawal.processedAt && (
-                                        <p className="text-gray-500 text-xs">
-                                            Processed: {formatDate(withdrawal.processedAt)}
-                                        </p>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    ))}
-                </div>
+                        ))}
+                    </div>
+                </>
             )}
         </div>
     );

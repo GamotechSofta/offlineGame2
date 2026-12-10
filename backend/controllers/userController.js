@@ -72,7 +72,7 @@ export const userLogin = async (req, res) => {
         // Support both username and phone for login (admin-created players use phone + password)
         const loginIdentifier = phone || username;
 
-        if (!loginIdentifier || !password) {
+        if (!loginIdentifier || typeof password !== 'string' || !password) {
             return res.status(400).json({
                 success: false,
                 message: 'Phone number (or username) and password are required',
@@ -1275,6 +1275,14 @@ export const togglePlayerStatus = async (req, res) => {
             });
         }
 
+        const bookieUserIds = await getBookieUserIds(req.admin);
+        if (bookieUserIds !== null && !bookieUserIds.some((bid) => String(bid) === String(user._id))) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied: player belongs to another operator',
+            });
+        }
+
         user.isActive = !user.isActive;
         await user.save();
         await invalidateAdminReadCaches('player_status_toggled');
@@ -1338,6 +1346,14 @@ export const deletePlayer = async (req, res) => {
             });
         }
 
+        const bookieUserIds = await getBookieUserIds(req.admin);
+        if (bookieUserIds !== null && !bookieUserIds.some((bid) => String(bid) === String(user._id))) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied: player belongs to another operator',
+            });
+        }
+
         const username = user.username;
 
         await Wallet.deleteOne({ userId: user._id });
@@ -1376,6 +1392,14 @@ export const clearLoginDevices = async (req, res) => {
             return res.status(404).json({
                 success: false,
                 message: 'Player not found',
+            });
+        }
+
+        const bookieUserIds = await getBookieUserIds(req.admin);
+        if (bookieUserIds !== null && !bookieUserIds.some((bid) => String(bid) === String(user._id))) {
+            return res.status(403).json({
+                success: false,
+                message: 'Access denied: player belongs to another operator',
             });
         }
 

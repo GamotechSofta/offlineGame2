@@ -186,7 +186,7 @@ export const getDashboardStats = async (req, res) => {
             User.countDocuments({ ...userFilter, isActive: true }),
             User.countDocuments({ ...userFilter, ...dateMatch }),
             Market.countDocuments(),
-            Market.find().select('_id marketName marketType startingTime closingTime days openingNumber closingNumber').lean(),
+            Market.find().select('_id marketName marketType startingTime closingTime openDays openingNumber closingNumber').lean(),
             Market.countDocuments({ marketType: { $ne: 'startline' } }),
             Market.countDocuments({ marketType: 'startline' }),
             Bet.aggregate([{ $match: revenueMatch }, { $group: { _id: null, total: { $sum: '$amount' } } }]),
@@ -253,7 +253,15 @@ export const getDashboardStats = async (req, res) => {
         ]);
 
         const now = new Date();
-        const currentTime = now.getHours() * 60 + now.getMinutes();
+        const istClockParts = new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Kolkata',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+        }).formatToParts(now);
+        const istHour = Number(istClockParts.find((p) => p.type === 'hour')?.value ?? 0);
+        const istMinute = Number(istClockParts.find((p) => p.type === 'minute')?.value ?? 0);
+        const currentTime = (istHour * 60) + istMinute;
         const scopedMarkets = selectedMarketId
             ? allMarketsForOpen.filter((m) => String(m?._id) === selectedMarketId)
             : allMarketsForOpen;
@@ -265,11 +273,14 @@ export const getDashboardStats = async (req, res) => {
         for (const m of scopedMarkets) {
             const startTime = parseTimeToMinutes(m.startingTime);
             const endTime = parseTimeToMinutes(m.closingTime);
+            const inWindow =
+                startTime !== null &&
+                endTime !== null &&
+                (endTime >= startTime
+                    ? currentTime >= startTime && currentTime <= endTime
+                    : currentTime >= startTime || currentTime <= endTime);
             if (
-                startTime &&
-                endTime &&
-                currentTime >= startTime &&
-                currentTime <= endTime &&
+                inWindow &&
                 isMarketOpenOnISTDay(m, now)
             ) {
                 openMarkets++;

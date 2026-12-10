@@ -1,13 +1,16 @@
 import React, { startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { API_BASE_URL, fetchWithAuth, getAuthHeaders } from '../config/api';
-import { getMyWalletTransactions, getRatesCurrent } from '../api/bets';
+import { getMyWalletTransactions, getOrengBetHistory, getRatesCurrent } from '../api/bets';
+import { getMyQuizTicketSummary } from '../api/quizApi';
 import { useRefreshOnMarketReset } from '../hooks/useRefreshOnMarketReset';
 import { useSectionAutoRefresh } from '../hooks/useSectionAutoRefresh';
 import BetHistoryCard from '../components/BetHistoryCard';
 import AviatorBetHistoryCard from '../components/AviatorBetHistoryCard';
 import FunTimerBetHistoryCard from '../components/FunTimerBetHistoryCard';
 import RouletteBetHistoryCard from '../components/RouletteBetHistoryCard';
+import CasinoBetHistoryCard from '../components/CasinoBetHistoryCard';
+import LotteryTicketHistoryCard from '../components/LotteryTicketHistoryCard';
 
 const safeParse = (raw, fallback) => {
   try {
@@ -20,16 +23,28 @@ const safeParse = (raw, fallback) => {
 const formatTxnTime = (iso) => {
   try {
     const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return '-';
-    const date = d.toLocaleDateString('en-GB').replace(/\//g, '-');
+    if (Number.isNaN(d.getTime())) return '—';
+    const date = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
     const time = d
       .toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true })
-      .replace(/\s/g, ' ')
-      .toLowerCase();
-    return `${date} ${time}`;
+      .replace(/\s+/g, ' ')
+      .toUpperCase();
+    return `${date}, ${time}`;
   } catch {
-    return '-';
+    return '—';
   }
+};
+
+const formatCurrency = (n) => {
+  const v = Number(n);
+  if (!Number.isFinite(v)) return '₹0';
+  return `₹${Math.abs(v).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
+};
+
+const shortId = (id) => {
+  const s = (id ?? '').toString().trim();
+  if (!s) return '—';
+  return s.length <= 8 ? s : s.slice(-8);
 };
 
 const shortGameLabel = (label) => {
@@ -41,25 +56,14 @@ const shortGameLabel = (label) => {
 
 const renderBetNumber = (val) => {
   const s = (val ?? '').toString().trim();
-  if (/^\d{2}$/.test(s)) {
-    return (
-      <span className="inline-flex items-center justify-center gap-2">
-        <span>{s[0]}</span>
-        <span>{s[1]}</span>
-      </span>
-    );
-  }
+  if (/^\d{2}$/.test(s)) return `${s[0]}·${s[1]}`;
   return s || '-';
 };
 
 const sumDigits = (str) => [...String(str)].reduce((acc, c) => acc + (Number(c) || 0), 0);
 const lastDigit = (str) => sumDigits(str) % 10;
-
 const normalizeMarketName = (s) => (s || '').toString().trim().toLowerCase();
-const isGameHistoryMarketName = (marketTitle) => {
-  const k = normalizeMarketName(marketTitle);
-  return k.includes('aviator') || k.includes('funtimer') || k.includes('fun timer') || k.includes('roulette');
-};
+
 const detectGameName = (text) => {
   const s = normalizeMarketName(text);
   if (s.includes('aviator')) return 'Aviator';
@@ -67,6 +71,7 @@ const detectGameName = (text) => {
   if (s.includes('roulette')) return 'Roulette';
   return '';
 };
+
 const parseRoundId = (text) => {
   const s = String(text || '');
   const m = s.match(/roundId=([^|]+)/i);
@@ -90,24 +95,20 @@ const parseGameBetNumber = (txn) => {
     txn?.bet?.selection,
     txn?.bet?.selectedNo,
   ];
-
   for (const candidate of directCandidates) {
     const value = String(candidate ?? '').trim();
     if (value) return value;
   }
-
   const source = [txn?.description, txn?.bet?.description, txn?.bet?.marketName].filter(Boolean).join(' | ');
   const patterns = [
     /(?:bet(?:\s*no|\s*number)?|number|selectedNumber|selection|selected\s*no|bet_on|bet no)\s*[:=-]\s*([a-z0-9_-]+)/i,
     /\b(?:on|num(?:ber)?|bet)\s+([a-z0-9_-]+)/i,
     /([a-z0-9_-]+)\s*(?:number|no)\b/i,
   ];
-
   for (const pattern of patterns) {
     const match = source.match(pattern);
     if (match?.[1]) return String(match[1]).trim();
   }
-
   return '';
 };
 
@@ -120,10 +121,9 @@ const detectTransactionGameName = (txn) =>
 const buildGameRoundRows = (transactions, gameName) => {
   const debitRows = [];
   const knownRoundIds = new Set();
-  const byRef = new Map(); // referenceId -> row index
-  const byRound = new Map(); // roundId -> row indices[]
+  const byRef = new Map();
+  const byRound = new Map();
 
-  // Build one row per debit transaction (do not merge same round bets).
   for (const t of transactions || []) {
     const desc = String(t?.description || '');
     const g = detectGameName(desc) || detectGameName(t?.bet?.marketName || '');
@@ -156,7 +156,6 @@ const buildGameRoundRows = (transactions, gameName) => {
     }
   }
 
-  // Attach credit to matching debit: prefer referenceId, else first unmatched in same round.
   for (const t of transactions || []) {
     const type = String(t?.type || '').toLowerCase();
     if (type !== 'credit') continue;
@@ -165,9 +164,6 @@ const buildGameRoundRows = (transactions, gameName) => {
     const creditRef = String(t?.referenceId || '').trim();
     const directGame = detectTransactionGameName(t);
 
-    // Only attach credits that explicitly belong to this game, or that match
-    // an existing debit reference / known round for this game. Generic game
-    // credits may only contain roundId, so allow that path as well.
     if (directGame && directGame !== gameName) continue;
     if (!directGame && !creditRef && !(creditRoundId && knownRoundIds.has(creditRoundId))) continue;
 
@@ -176,7 +172,6 @@ const buildGameRoundRows = (transactions, gameName) => {
       matchIndex = byRef.get(creditRef);
     } else if (creditRoundId && knownRoundIds.has(creditRoundId) && byRound.has(creditRoundId)) {
       const candidates = byRound.get(creditRoundId) || [];
-      // Prefer a row that still has no cashout.
       matchIndex = candidates.find((i) => debitRows[i] && debitRows[i].cashOutAmount == null) ?? candidates[0] ?? -1;
     }
     if (matchIndex < 0 || !debitRows[matchIndex]) continue;
@@ -195,45 +190,6 @@ const buildGameRoundRows = (transactions, gameName) => {
       ...x,
       index: i + 1,
       timeFormatted: formatTxnTime(x.createdAt),
-    }));
-};
-
-const aggregateGameRoundRows = (rows) => {
-  const grouped = new Map();
-
-  for (const row of rows || []) {
-    const groupKey = String(row?.roundId || row?.betId || row?.key || '').trim();
-    if (!groupKey) continue;
-
-    if (!grouped.has(groupKey)) {
-      grouped.set(groupKey, {
-        ...row,
-        key: groupKey,
-        betId: row?.roundId || row?.betId || groupKey,
-        betAmount: Number(row?.betAmount || 0) || 0,
-        cashOutAmount: Number(row?.cashOutAmount || 0) || 0,
-      });
-      continue;
-    }
-
-    const current = grouped.get(groupKey);
-    current.betAmount += Number(row?.betAmount || 0) || 0;
-    current.cashOutAmount += Number(row?.cashOutAmount || 0) || 0;
-
-    const currentTime = new Date(current.createdAt || 0).getTime();
-    const nextTime = new Date(row?.createdAt || 0).getTime();
-    if (nextTime > currentTime) {
-      current.createdAt = row?.createdAt || current.createdAt;
-      current.timeFormatted = row?.timeFormatted || current.timeFormatted;
-    }
-  }
-
-  return Array.from(grouped.values())
-    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
-    .map((row, index) => ({
-      ...row,
-      index: index + 1,
-      timeFormatted: formatTxnTime(row.createdAt),
     }));
 };
 
@@ -260,15 +216,10 @@ const buildAggregatedGameRoundRows = (transactions, gameName) => {
 
   const allTransactions = Array.isArray(transactions) ? transactions : [];
 
-  // Pass 1: register all debit rounds for this game.
   for (const txn of allTransactions) {
-    const type = String(txn?.type || '').toLowerCase();
-    if (type !== 'debit') continue;
-
+    if (String(txn?.type || '').toLowerCase() !== 'debit') continue;
     const desc = String(txn?.description || '');
-    const detectedGame = detectTransactionGameName(txn);
-    if (detectedGame !== gameName) continue;
-
+    if (detectTransactionGameName(txn) !== gameName) continue;
     const roundId = parseRoundId(desc);
     const groupKey = String(roundId || txn?.referenceId || txn?._id || '').trim();
     if (!groupKey) continue;
@@ -282,11 +233,8 @@ const buildAggregatedGameRoundRows = (transactions, gameName) => {
     }
   }
 
-  // Pass 2: attach all matching credits to the already-known rounds.
   for (const txn of allTransactions) {
-    const type = String(txn?.type || '').toLowerCase();
-    if (type !== 'credit') continue;
-
+    if (String(txn?.type || '').toLowerCase() !== 'credit') continue;
     const desc = String(txn?.description || '');
     const detectedGame = detectTransactionGameName(txn);
     const roundId = parseRoundId(desc);
@@ -311,13 +259,6 @@ const buildAggregatedGameRoundRows = (transactions, gameName) => {
       index: index + 1,
       timeFormatted: formatTxnTime(row.createdAt),
     }));
-};
-const normalizeGameQueryToTab = (raw) => {
-  const q = normalizeMarketName(raw);
-  if (q === 'aviator') return 'Aviator';
-  if (q === 'funtimer' || q === 'fun-timer' || q === 'fun timer') return 'FunTimer';
-  if (q === 'roulette') return 'Roulette';
-  return null;
 };
 
 const inferBetKind = (betNumberRaw) => {
@@ -352,10 +293,9 @@ const BET_TYPE_LABELS = {
   chart: 'Chart Game',
 };
 
-// Backend defaults (must match backend/models/rate/rate.js) – used when API rates not loaded
 const DEFAULT_RATES = { single: 10, jodi: 100, singlePatti: 150, doublePatti: 300, triplePatti: 1000, halfSangam: 5000, fullSangam: 10000 };
-
 const rateNum = (val, def) => (Number.isFinite(Number(val)) && Number(val) >= 0 ? Number(val) : def);
+
 const getPayoutMultiplier = (kind, betNumberRaw, ratesMap) => {
   const r = ratesMap && typeof ratesMap === 'object' ? ratesMap : DEFAULT_RATES;
   if (kind === 'digit') return rateNum(r.single, DEFAULT_RATES.single);
@@ -366,10 +306,8 @@ const getPayoutMultiplier = (kind, betNumberRaw, ratesMap) => {
     const s = (betNumberRaw ?? '').toString().trim();
     if (/^\d{3}$/.test(s)) {
       const a = s[0], b = s[1], c = s[2];
-      const allSame = a === b && b === c;
-      const twoSame = a === b || b === c || a === c;
-      if (allSame) return rateNum(r.triplePatti, DEFAULT_RATES.triplePatti);
-      if (twoSame) return rateNum(r.doublePatti, DEFAULT_RATES.doublePatti);
+      if (a === b && b === c) return rateNum(r.triplePatti, DEFAULT_RATES.triplePatti);
+      if (a === b || b === c || a === c) return rateNum(r.doublePatti, DEFAULT_RATES.doublePatti);
       return rateNum(r.singlePatti, DEFAULT_RATES.singlePatti);
     }
   }
@@ -387,7 +325,6 @@ const evaluateBet = ({ market, betNumberRaw, amount, session, ratesMap }) => {
   const kind = inferBetKind(betNumber);
   const sess = (session || '').toString().trim().toUpperCase();
 
-  // Determine if result is declared for this kind/session
   const declared =
     kind === 'digit'
       ? (sess === 'OPEN' ? !!openDigit : sess === 'CLOSE' ? !!closeDigit : !!(openDigit && closeDigit))
@@ -399,7 +336,7 @@ const evaluateBet = ({ market, betNumberRaw, amount, session, ratesMap }) => {
             ? !!(opening && openDigit)
             : kind === 'half-sangam-close' || kind === 'full-sangam'
               ? !!(opening && closing)
-            : false;
+              : false;
 
   if (!declared) return { state: 'pending', kind, payout: 0 };
 
@@ -417,8 +354,6 @@ const evaluateBet = ({ market, betNumberRaw, amount, session, ratesMap }) => {
   } else if (kind === 'full-sangam') {
     won = betNumber === `${opening}-${closing}`;
   } else if (kind === 'half-sangam-open') {
-    // Half Sangam (O) in this app is Open Pana + Open Ank (derived from Open Pana),
-    // so it can be decided as soon as OPEN result is declared.
     won = betNumber === `${opening}-${openDigit}`;
   } else if (kind === 'half-sangam-close') {
     won = betNumber === `${openDigit}-${closing}`;
@@ -431,207 +366,161 @@ const evaluateBet = ({ market, betNumberRaw, amount, session, ratesMap }) => {
   return { state: 'won', kind, payout };
 };
 
+const normalizeCategoryTab = (rawGame, scope) => {
+  const q = normalizeMarketName(rawGame);
+  if (q === 'matka' || q === 'markets') return 'markets';
+  if (q === 'lottery' || q === 'lottery2d' || q === 'lottery3d' || q === '2d' || q === '3d') return 'lottery';
+  if (
+    q === 'casino' ||
+    q === 'oreng' ||
+    q === 'casino-games' ||
+    q === 'aviator' ||
+    q === 'funtimer' ||
+    q === 'fun-timer' ||
+    q === 'fun timer' ||
+    q === 'roulette'
+  ) {
+    return 'casino';
+  }
+  if (scope === 'games' || scope === 'game') return 'casino';
+  return 'all';
+};
+
+const normalizeInitialGameFilter = (rawGame) => {
+  const q = normalizeMarketName(rawGame);
+  if (q === 'aviator') return 'Aviator';
+  if (q === 'funtimer' || q === 'fun-timer' || q === 'fun timer') return 'FunTimer';
+  if (q === 'roulette') return 'Roulette';
+  if (q === 'lottery2d' || q === '2d' || q === 'lottery-2d') return '2D Lottery';
+  if (q === 'lottery3d' || q === '3d' || q === 'lottery-3d') return '3D Lottery';
+  return 'all';
+};
+
+const CATEGORY_TABS = [
+  { id: 'all', label: 'All Bets' },
+  { id: 'markets', label: 'Markets' },
+  { id: 'casino', label: 'Casino & Games' },
+  { id: 'lottery', label: 'Lottery' },
+];
+
+const SORT_OPTIONS = [
+  { id: 'newest', label: 'Newest First' },
+  { id: 'oldest', label: 'Oldest First' },
+  { id: 'won-first', label: 'Won First' },
+  { id: 'highest-stake', label: 'Highest Stake' },
+  { id: 'highest-win', label: 'Highest Win' },
+];
+
+const CATEGORY_BADGE_TONE = {
+  markets: 'border-amber-400/35 bg-amber-500/10 text-amber-300',
+  casino: 'border-sky-400/35 bg-sky-500/10 text-sky-300',
+  lottery: 'border-purple-400/35 bg-purple-500/10 text-purple-300',
+};
+
+const STATUS_BADGE_TONE = {
+  won: 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300',
+  lost: 'border-rose-400/40 bg-rose-500/15 text-rose-300',
+  pending: 'border-amber-400/40 bg-amber-500/15 text-amber-300',
+};
+
 const BetHistory = ({ pageTitle = 'Bet History', marketScope = null } = {}) => {
   const navigate = useNavigate();
   const location = useLocation();
   const qp = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const queryScope = (qp.get('scope') || '').toString().trim().toLowerCase();
   const queryTitle = (qp.get('title') || '').toString().trim();
-  const queryGame = (qp.get('game') || '').toString().trim();
-  const isGameTitle = normalizeMarketName(queryTitle) === 'game bet history';
-  const isGameScope = queryScope === 'games' || queryScope === 'game' || isGameTitle;
-  const selectedGameFromQuery = normalizeGameQueryToTab(queryGame);
-  const isGameDetailPage = isGameScope && !!selectedGameFromQuery;
+  const queryGame = (qp.get('game') || qp.get('tab') || '').toString().trim();
+  const effectiveScope = (marketScope || queryScope || '').toString().trim().toLowerCase();
+
+  const [activeCategory, setActiveCategory] = useState(() => normalizeCategoryTab(queryGame, effectiveScope));
+  const [statusFilter, setStatusFilter] = useState('all'); // all | won | lost | pending
+  const [sortBy, setSortBy] = useState('newest');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedGameFilter, setSelectedGameFilter] = useState(() => normalizeInitialGameFilter(queryGame));
+
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [selectedSessions, setSelectedSessions] = useState([]); // ['OPEN','CLOSE']
-  const [selectedStatuses, setSelectedStatuses] = useState([]); // ['Win','Lost','Pending']
-  const [gameStatusFilter, setGameStatusFilter] = useState('all'); // all | won | lost
-  const [selectedMarkets, setSelectedMarkets] = useState([]); // normalized market keys
+  const [selectedSessions, setSelectedSessions] = useState([]);
+  const [selectedMarkets, setSelectedMarkets] = useState([]);
+  const [draftSessions, setDraftSessions] = useState([]);
+  const [draftMarkets, setDraftMarkets] = useState([]);
+  const [copiedId, setCopiedId] = useState('');
+
   const [markets, setMarkets] = useState([]);
   const [ratesMap, setRatesMap] = useState(null);
   const [myBets, setMyBets] = useState([]);
-  const [gameTransactions, setGameTransactions] = useState([]);
+  const [walletTransactions, setWalletTransactions] = useState([]);
+  const [casinoTransactions, setCasinoTransactions] = useState([]);
+  const [lottery2dTickets, setLottery2dTickets] = useState([]);
+  const [lottery3dTickets, setLottery3dTickets] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Scope behavior:
-  // - default (null/empty): MAIN markets only (exclude starline/startline)
-  // - "starline"/"startline": only starline/startline markets
-  const effectivePageTitle = queryTitle || pageTitle;
-  const scopeRaw = (marketScope || queryScope || '').toString().trim().toLowerCase();
-  const scope = scopeRaw || 'main';
-  const isStarlineMarketName = (marketTitle) => {
-    const k = normalizeMarketName(marketTitle);
-    return k.includes('starline') || k.includes('startline') || k.includes('star line') || k.includes('start line');
-  };
-  const inScope = (marketTitle) => {
-    if (scope === 'starline' || scope === 'startline') return isStarlineMarketName(marketTitle);
-    if (scope === 'games' || scope === 'game') return isGameHistoryMarketName(marketTitle);
-    if (scope === 'main') return !isStarlineMarketName(marketTitle);
-    return true;
-  };
+  useEffect(() => {
+    setActiveCategory(normalizeCategoryTab(queryGame, effectiveScope));
+    setSelectedGameFilter(normalizeInitialGameFilter(queryGame));
+  }, [queryGame, effectiveScope]);
 
   const userId = useMemo(() => {
     const u = safeParse(localStorage.getItem('user') || 'null', null);
     return u?._id || u?.id || u?.userId || u?.userid || u?.user_id || u?.uid || null;
   }, []);
-  const userName = useMemo(() => {
-    const u = safeParse(localStorage.getItem('user') || 'null', null);
-    return (u?.username || u?.name || '').toString().trim();
-  }, []);
-
-  const fetchMarketsOnce = useCallback(async (background = false) => {
-    try {
-      const res = await fetch(`${API_BASE_URL}/markets/get-markets`);
-      const data = await res.json();
-      const apply = () => {
-        if (data?.success && Array.isArray(data?.data)) setMarkets(data.data);
-      };
-      if (background) startTransition(apply);
-      else apply();
-    } catch {
-      // ignore
-    }
-  }, []);
-
-  const fetchMyBetsOnce = useCallback(async (background = false) => {
-    try {
-      const res = await fetchWithAuth(`${API_BASE_URL}/bets/my-history`, { headers: getAuthHeaders() });
-      if (res.status === 401) return;
-      const data = await res.json();
-      const apply = () => {
-        if (data?.success && Array.isArray(data?.data)) setMyBets(data.data);
-        else setMyBets([]);
-      };
-      if (background) startTransition(apply);
-      else apply();
-    } catch {
-      const apply = () => setMyBets([]);
-      if (background) startTransition(apply);
-      else apply();
-    }
-  }, []);
-
-  const fetchGameTransactionsOnce = useCallback(async (background = false) => {
-    try {
-      const result = await getMyWalletTransactions(500);
-      const rows = result?.success && Array.isArray(result?.data) ? result.data : [];
-      const apply = () => setGameTransactions(rows);
-      if (background) startTransition(apply);
-      else apply();
-    } catch {
-      const apply = () => setGameTransactions([]);
-      if (background) startTransition(apply);
-      else apply();
-    }
-  }, []);
 
   const refreshBetHistoryData = useCallback(async (background = false) => {
     if (!background) setIsLoading(true);
     try {
-      await fetchMarketsOnce(background);
-      if (isGameScope) {
-        await fetchGameTransactionsOnce(background);
-      } else {
-        await fetchMyBetsOnce(background);
-      }
+      const [marketsRes, betsRes, walletRes, casinoRes, lot2dRes, lot3dRes] = await Promise.allSettled([
+        fetch(`${API_BASE_URL}/markets/get-markets`).then((r) => r.json()),
+        fetchWithAuth(`${API_BASE_URL}/bets/my-history`, { headers: getAuthHeaders() }).then((r) =>
+          r.status === 401 ? { success: false, data: [] } : r.json()
+        ),
+        getMyWalletTransactions(1000),
+        getOrengBetHistory(300),
+        getMyQuizTicketSummary(300, '2d'),
+        getMyQuizTicketSummary(300, '3d'),
+      ]);
+
+      const apply = () => {
+        if (marketsRes.status === 'fulfilled' && marketsRes.value?.success && Array.isArray(marketsRes.value?.data)) {
+          setMarkets(marketsRes.value.data);
+        }
+        if (betsRes.status === 'fulfilled' && betsRes.value?.success && Array.isArray(betsRes.value?.data)) {
+          setMyBets(betsRes.value.data);
+        } else if (!background) {
+          setMyBets([]);
+        }
+        if (walletRes.status === 'fulfilled' && walletRes.value?.success && Array.isArray(walletRes.value?.data)) {
+          setWalletTransactions(walletRes.value.data);
+        }
+        if (casinoRes.status === 'fulfilled' && casinoRes.value?.success && Array.isArray(casinoRes.value?.data)) {
+          setCasinoTransactions(casinoRes.value.data);
+        }
+        if (lot2dRes.status === 'fulfilled' && lot2dRes.value?.success && Array.isArray(lot2dRes.value?.data)) {
+          setLottery2dTickets(lot2dRes.value.data);
+        }
+        if (lot3dRes.status === 'fulfilled' && lot3dRes.value?.success && Array.isArray(lot3dRes.value?.data)) {
+          setLottery3dTickets(lot3dRes.value.data);
+        }
+      };
+
+      if (background) startTransition(apply);
+      else apply();
     } finally {
       if (!background) setIsLoading(false);
     }
-  }, [fetchMarketsOnce, fetchGameTransactionsOnce, fetchMyBetsOnce, isGameScope]);
+  }, []);
 
   useEffect(() => {
     void refreshBetHistoryData(false);
   }, [refreshBetHistoryData]);
+
   useSectionAutoRefresh({
-    enabled: true,
-    intervalMs: 15000,
+    enabled: !!userId,
+    intervalMs: 30000,
     immediate: false,
-    onRefresh: () => {
-      void refreshBetHistoryData(true);
-    },
+    onRefresh: () => void refreshBetHistoryData(true),
   });
 
-  const bets = useMemo(() => {
-    return (myBets || [])
-      .map((b, idx) => {
-        const session = String(b?.betOn || '').trim().toUpperCase();
-        const marketTitle = (b?.marketId?.marketName || '').toString().trim() || 'MARKET';
-        const typeKey = String(b?.betType || '').toLowerCase();
-        const settledState =
-          b?.status === 'won' ? 'won' : b?.status === 'lost' ? 'lost' : '';
-        const pop = b?.marketId && typeof b.marketId === 'object' ? b.marketId : null;
-        const marketFromBet = pop
-          ? {
-              openingNumber: pop.openingNumber,
-              closingNumber: pop.closingNumber,
-            }
-          : null;
-        return {
-          id: b?._id || `${marketTitle}-${b?.createdAt || ''}-i${idx}`,
-          marketTitle,
-          createdAt: b?.createdAt,
-          session,
-          marketFromBet,
-          labelKey: BET_TYPE_LABELS[typeKey] || String(b?.betType || 'Bet'),
-          rows: [
-            {
-              id: b?._id || `${marketTitle}-${b?.createdAt || ''}`,
-              number: b?.betNumber,
-              points: Number(b?.amount) || 0,
-              type: session,
-              settledState,
-              settledPayout: Number(b?.payout) || 0,
-            },
-          ],
-        };
-      })
-      .filter((x) => inScope(x?.marketTitle));
-  }, [myBets, scope]);
+  useRefreshOnMarketReset(() => void refreshBetHistoryData(true));
 
-  const gameRows = useMemo(() => {
-    if (!(scope === 'games' || scope === 'game')) return [];
-    return (gameTransactions || [])
-      .map((t, idx) => {
-        const gameFromDesc = detectGameName(t?.description || '');
-        const gameFromBet = detectGameName(t?.bet?.marketName || '');
-        const gameName = gameFromDesc || gameFromBet;
-        if (!gameName) return null;
-        const amount = Number(t?.amount || 0) || 0;
-        const isCredit = String(t?.type || '').toLowerCase() === 'credit';
-        const statusLabel = isCredit ? 'Win' : 'Pending';
-        return {
-          key: t?._id || `${gameName}-${t?.createdAt || ''}-${idx}`,
-          marketTitle: gameName,
-          marketKey: normalizeMarketName(gameName),
-          createdAt: t?.createdAt,
-          timeFormatted: formatTxnTime(t?.createdAt),
-          session: 'GAME',
-          gameLabel: gameName,
-          betValue: (t?.referenceId || '').toString().slice(-8) || '-',
-          betAmount: amount,
-          winPayout: isCredit ? amount : 0,
-          statusLabel,
-        };
-      })
-      .filter(Boolean);
-  }, [gameTransactions, scope]);
-
-  const flat = useMemo(() => {
-    const out = [];
-    for (const x of bets || []) {
-      const rows = Array.isArray(x?.rows) ? x.rows : [];
-      if (!rows.length) {
-        out.push({ x, r: null, idx: 0 });
-        continue;
-      }
-      rows.forEach((r, idx) => out.push({ x, r, idx }));
-    }
-    return out;
-  }, [bets]);
-
-  useRefreshOnMarketReset(() => {
-    void refreshBetHistoryData(true);
-  });
   useEffect(() => {
     let alive = true;
     getRatesCurrent().then((result) => {
@@ -649,566 +538,913 @@ const BetHistory = ({ pageTitle = 'Bet History', marketScope = null } = {}) => {
     return map;
   }, [markets]);
 
+  const isStarlineMarketName = (marketTitle) => {
+    const k = normalizeMarketName(marketTitle);
+    return k.includes('starline') || k.includes('startline') || k.includes('star line') || k.includes('start line');
+  };
+
+  // Build unified normalized entries per category
+  const matkaItems = useMemo(() => {
+    const isStarScope = effectiveScope === 'starline' || effectiveScope === 'startline';
+    return (myBets || [])
+      .filter((b) => {
+        const marketTitle = (b?.marketId?.marketName || '').toString().trim() || 'MARKET';
+        const isStar = isStarlineMarketName(marketTitle);
+        return isStarScope ? isStar : !isStar;
+      })
+      .map((b, idx) => {
+        const session = String(b?.betOn || '').trim().toUpperCase();
+        const marketTitle = (b?.marketId?.marketName || '').toString().trim() || 'MARKET';
+        const marketKey = normalizeMarketName(marketTitle);
+        const typeKey = String(b?.betType || '').toLowerCase();
+        const labelKey = BET_TYPE_LABELS[typeKey] || String(b?.betType || 'Bet');
+        const stake = Number(b?.amount) || 0;
+        const fromList = marketByName.get(marketKey);
+        const pop = b?.marketId && typeof b.marketId === 'object' ? b.marketId : null;
+        const mergedMarket = {
+          openingNumber: fromList?.openingNumber ?? pop?.openingNumber,
+          closingNumber: fromList?.closingNumber ?? pop?.closingNumber,
+        };
+        const computed = evaluateBet({
+          market: mergedMarket,
+          betNumberRaw: b?.betNumber,
+          amount: stake,
+          session,
+          ratesMap,
+        });
+        const storedState = b?.status === 'won' ? 'won' : b?.status === 'lost' ? 'lost' : '';
+        const storedPayout = Number(b?.payout) || 0;
+        const verdict =
+          storedState === 'won' || storedState === 'lost'
+            ? { ...computed, state: storedState, payout: storedPayout }
+            : computed;
+
+        const status = verdict.state === 'won' ? 'won' : verdict.state === 'lost' ? 'lost' : 'pending';
+        const payout = status === 'won' ? Number(verdict.payout) || 0 : 0;
+        const net = status === 'won' ? payout - stake : status === 'lost' ? -stake : null;
+        const betId = b?._id || `${marketTitle}-${b?.createdAt || ''}-${idx}`;
+        const timestamp = new Date(b?.createdAt || 0).getTime() || 0;
+        const pick = b?.betNumber != null ? renderBetNumber(b.betNumber) : '—';
+
+        return {
+          uid: `matka-${betId}`,
+          category: 'markets',
+          categoryBadge: 'MATKA',
+          status,
+          statusLabel: status === 'won' ? 'Won' : status === 'lost' ? 'Lost' : 'Pending',
+          stake,
+          payout,
+          net,
+          timestamp,
+          timeFormatted: formatTxnTime(b?.createdAt),
+          session,
+          marketKey,
+          marketTitle,
+          gameName: marketTitle,
+          title: marketTitle,
+          subtitle: `${shortGameLabel(labelKey)}${session ? ` · ${session}` : ''}`,
+          pick,
+          refId: betId,
+          searchText: `${marketTitle} ${labelKey} ${b?.betNumber || ''} ${betId} ${session}`.toLowerCase(),
+          renderCard: (displayIndex) => (
+            <BetHistoryCard
+              key={`matka-${betId}`}
+              index={displayIndex}
+              betId={betId}
+              session={session}
+              marketTitle={marketTitle.toUpperCase()}
+              gameLabel={shortGameLabel(labelKey)}
+              betValue={pick}
+              betAmount={stake}
+              winPayout={payout}
+              statusLabel={status === 'won' ? 'Win' : status === 'lost' ? 'Lost' : 'Pending'}
+              timeFormatted={formatTxnTime(b?.createdAt)}
+            />
+          ),
+        };
+      });
+  }, [myBets, marketByName, ratesMap, effectiveScope]);
+
+  const casinoItems = useMemo(() => {
+    return (casinoTransactions || []).map((tx, idx) => {
+      const stake = Number(tx?.bet || 0) || 0;
+      const win = Number(tx?.win || 0) || 0;
+      const netDelta = Number.isFinite(Number(tx?.netDelta)) ? Number(tx.netDelta) : win - stake;
+      const isRefund = String(tx?.gameType || '').toLowerCase() === 'refund';
+      const isWon = !isRefund && (win > stake || (stake === 0 && win > 0));
+      const isPush = !isRefund && stake > 0 && win === stake;
+      const status = isRefund || isPush ? 'pending' : isWon ? 'won' : 'lost';
+      const timestamp = new Date(tx?.createdAt || 0).getTime() || 0;
+      const idKey = tx?._id || tx?.tranid || `casino-${idx}`;
+      const gameName = String(tx?.gameName || 'Casino Game').trim();
+      const refId = tx?.roundId || tx?.tranid;
+
+      return {
+        uid: `casino-${idKey}`,
+        category: 'casino',
+        categoryBadge: String(tx?.provider || 'CASINO').toUpperCase(),
+        status,
+        statusLabel: isRefund ? 'Refund' : isPush ? 'Push' : isWon ? 'Won' : 'Lost',
+        stake,
+        payout: win,
+        net: netDelta,
+        timestamp,
+        timeFormatted: formatTxnTime(tx?.createdAt),
+        gameName,
+        title: gameName,
+        subtitle: String(tx?.gameType || 'play'),
+        pick: tx?.roundId ? `Rnd ${shortId(tx.roundId)}` : '—',
+        refId,
+        searchText: `${gameName} ${tx?.provider || ''} ${tx?.gameType || ''} ${tx?.roundId || ''} ${tx?.tranid || ''}`.toLowerCase(),
+        renderCard: (displayIndex) => (
+          <CasinoBetHistoryCard
+            key={`casino-${idKey}`}
+            index={displayIndex}
+            tranid={tx?.tranid}
+            roundId={tx?.roundId}
+            gameName={gameName}
+            provider={tx?.provider}
+            gameType={tx?.gameType}
+            bet={stake}
+            win={win}
+            netDelta={netDelta}
+            timeFormatted={formatTxnTime(tx?.createdAt)}
+          />
+        ),
+      };
+    });
+  }, [casinoTransactions]);
+
+  const buildLotteryItems = useCallback((tickets, category, modeLabel) => {
+    return (tickets || []).map((t, idx) => {
+      const stake = Number(t?.totalStake) || 0;
+      const payout = Number(t?.totalWinPayout) || 0;
+      const out = String(t?.outcome || 'pending').toLowerCase();
+      const status = out === 'win' ? 'won' : out === 'loss' || out === 'lost' ? 'lost' : 'pending';
+      const net = status === 'won' ? payout - stake : status === 'lost' ? -stake : null;
+      const timestamp = new Date(t?.createdAt || 0).getTime() || 0;
+      const idKey = `${category}-${t?.ticketId || idx}-${t?.slotStartIso || ''}`;
+      const quizSuffix = Array.isArray(t?.quizzes) && t.quizzes.length > 0 ? ` · Q${t.quizzes.slice(0, 3).join(',')}` : '';
+
+      return {
+        uid: idKey,
+        category,
+        categoryBadge: modeLabel.toUpperCase(),
+        status,
+        statusLabel: status === 'won' ? 'Won' : status === 'lost' ? 'Lost' : 'Pending',
+        stake,
+        payout,
+        net,
+        timestamp,
+        timeFormatted: formatTxnTime(t?.createdAt),
+        gameName: modeLabel,
+        title: `${modeLabel} · ${t?.drawLabelEnd || 'Draw'}`,
+        subtitle: `${t?.totalBets || 0} ${Number(t?.totalBets) === 1 ? 'Line' : 'Lines'}${quizSuffix}`,
+        pick: `${t?.totalBets || 0} Picks`,
+        refId: t?.ticketId,
+        searchText: `${modeLabel} ${t?.ticketId || ''} ${t?.drawLabelEnd || ''} ${(t?.quizzes || []).join(' ')}`.toLowerCase(),
+        renderCard: (displayIndex) => (
+          <LotteryTicketHistoryCard
+            key={idKey}
+            index={displayIndex}
+            ticketId={t?.ticketId}
+            modeLabel={modeLabel}
+            drawLabel={t?.drawLabelEnd}
+            totalBets={t?.totalBets}
+            totalStake={stake}
+            totalWinPayout={payout}
+            outcome={t?.outcome}
+            quizzes={t?.quizzes}
+            timeFormatted={formatTxnTime(t?.createdAt)}
+          />
+        ),
+      };
+    });
+  }, []);
+
+  const lottery2dItems = useMemo(() => buildLotteryItems(lottery2dTickets, 'lottery', '2D Lottery'), [lottery2dTickets, buildLotteryItems]);
+  const lottery3dItems = useMemo(() => buildLotteryItems(lottery3dTickets, 'lottery', '3D Lottery'), [lottery3dTickets, buildLotteryItems]);
+
+  const aviatorItems = useMemo(() => {
+    return buildGameRoundRows(walletTransactions, 'Aviator').map((row, idx) => {
+      const stake = Number(row.betAmount || 0) || 0;
+      const payout = Number(row.cashOutAmount || 0) || 0;
+      const status = payout > stake || (stake === 0 && payout > 0) ? 'won' : stake > payout ? 'lost' : 'pending';
+      const timestamp = new Date(row.createdAt || 0).getTime() || 0;
+      return {
+        uid: `aviator-${row.key}-${idx}`,
+        category: 'casino',
+        categoryBadge: 'AVIATOR',
+        status,
+        statusLabel: status === 'won' ? 'Won' : status === 'lost' ? 'Lost' : 'Pending',
+        stake,
+        payout,
+        net: payout - stake,
+        timestamp,
+        timeFormatted: row.timeFormatted,
+        gameName: 'Aviator',
+        title: 'Aviator Crash',
+        subtitle: 'Instant Cashout',
+        pick: 'Cashout',
+        refId: row.betId,
+        searchText: `aviator ${row.betId || ''} ${row.roundId || ''}`.toLowerCase(),
+        renderCard: (displayIndex) => (
+          <AviatorBetHistoryCard
+            key={`aviator-${row.key}-${idx}`}
+            index={displayIndex}
+            betId={row.betId}
+            betAmount={stake}
+            cashOutAmount={row.cashOutAmount}
+            timeFormatted={row.timeFormatted}
+          />
+        ),
+      };
+    });
+  }, [walletTransactions]);
+
+  const funTimerItems = useMemo(() => {
+    return buildAggregatedGameRoundRows(walletTransactions, 'FunTimer').map((row, idx) => {
+      const stake = Number(row.betAmount || 0) || 0;
+      const payout = Number(row.cashOutAmount || 0) || 0;
+      const status = payout > stake ? 'won' : 'lost';
+      const timestamp = new Date(row.createdAt || 0).getTime() || 0;
+      return {
+        uid: `funtimer-${row.key}-${idx}`,
+        category: 'casino',
+        categoryBadge: 'FUNTIMER',
+        status,
+        statusLabel: status === 'won' ? 'Won' : 'Lost',
+        stake,
+        payout,
+        net: payout - stake,
+        timestamp,
+        timeFormatted: row.timeFormatted,
+        gameName: 'FunTimer',
+        title: 'FunTimer',
+        subtitle: 'Timer Round',
+        pick: row.betNumber || 'Round',
+        refId: row.betId,
+        searchText: `funtimer ${row.betNumber || ''} ${row.betId || ''}`.toLowerCase(),
+        renderCard: (displayIndex) => (
+          <FunTimerBetHistoryCard
+            key={`funtimer-${row.key}-${idx}`}
+            index={displayIndex}
+            betId={row.betId}
+            betNumber={row.betNumber}
+            betAmount={stake}
+            winAmount={payout}
+            statusLabel={status === 'won' ? 'Won' : 'Lost'}
+            timeFormatted={row.timeFormatted}
+          />
+        ),
+      };
+    });
+  }, [walletTransactions]);
+
+  const rouletteItems = useMemo(() => {
+    return buildGameRoundRows(walletTransactions, 'Roulette').map((row, idx) => {
+      const stake = Number(row.betAmount || 0) || 0;
+      const payout = Number(row.cashOutAmount || 0) || 0;
+      const isWon = payout > stake || (stake === 0 && payout > 0);
+      const isPush = stake > 0 && payout === stake;
+      const status = isWon ? 'won' : isPush ? 'pending' : 'lost';
+      const timestamp = new Date(row.createdAt || 0).getTime() || 0;
+      return {
+        uid: `roulette-${row.key}-${idx}`,
+        category: 'casino',
+        categoryBadge: 'ROULETTE',
+        status,
+        statusLabel: isWon ? 'Won' : isPush ? 'Push' : 'Lost',
+        stake,
+        payout,
+        net: payout - stake,
+        timestamp,
+        timeFormatted: row.timeFormatted,
+        gameName: 'Roulette',
+        title: 'Roulette',
+        subtitle: 'Wheel Spin',
+        pick: row.betNumber || '—',
+        refId: row.betId,
+        searchText: `roulette ${row.betNumber || ''} ${row.betId || ''}`.toLowerCase(),
+        renderCard: (displayIndex) => (
+          <RouletteBetHistoryCard
+            key={`roulette-${row.key}-${idx}`}
+            index={displayIndex}
+            betId={row.betId}
+            betNumber={row.betNumber}
+            betAmount={stake}
+            winAmount={payout}
+            timeFormatted={row.timeFormatted}
+          />
+        ),
+      };
+    });
+  }, [walletTransactions]);
+
+  const allItems = useMemo(
+    () => [
+      ...matkaItems,
+      ...casinoItems,
+      ...lottery2dItems,
+      ...lottery3dItems,
+      ...aviatorItems,
+      ...funTimerItems,
+      ...rouletteItems,
+    ],
+    [matkaItems, casinoItems, lottery2dItems, lottery3dItems, aviatorItems, funTimerItems, rouletteItems]
+  );
+
+  const categoryCounts = useMemo(
+    () => ({
+      all: allItems.length,
+      markets: matkaItems.length,
+      casino: casinoItems.length + aviatorItems.length + funTimerItems.length + rouletteItems.length,
+      lottery: lottery2dItems.length + lottery3dItems.length,
+    }),
+    [allItems.length, matkaItems.length, casinoItems.length, aviatorItems.length, funTimerItems.length, rouletteItems.length, lottery2dItems.length, lottery3dItems.length]
+  );
+
+  const gameFilterOptions = useMemo(() => {
+    const source = activeCategory === 'all' ? allItems : allItems.filter((item) => item.category === activeCategory);
+    const names = Array.from(new Set(source.map((item) => item.gameName).filter(Boolean)));
+    names.sort((a, b) => a.localeCompare(b));
+    return names;
+  }, [allItems, activeCategory]);
+
   const marketOptions = useMemo(() => {
-    if (isGameScope) {
-      const uniq = Array.from(new Set((gameRows || []).map((x) => x.marketTitle).filter(Boolean)));
-      uniq.sort((a, b) => a.localeCompare(b));
-      return uniq.map((label) => ({ label, key: normalizeMarketName(label) }));
-    }
-    const fromApi = (markets || [])
-      .map((m) => (m?.marketName || '').toString().trim())
-      .filter(Boolean);
-    const fromHistory = (bets || [])
-      .map((x) => (x?.marketTitle || '').toString().trim())
-      .filter(Boolean);
-    const uniq = Array.from(new Set([...fromApi, ...fromHistory])).filter((name) => inScope(name));
+    const isStarScope = effectiveScope === 'starline' || effectiveScope === 'startline';
+    const fromApi = (markets || []).map((m) => (m?.marketName || '').toString().trim()).filter(Boolean);
+    const fromHistory = matkaItems.map((x) => x.marketTitle).filter(Boolean);
+    const uniq = Array.from(new Set([...fromApi, ...fromHistory])).filter((name) =>
+      isStarScope ? isStarlineMarketName(name) : !isStarlineMarketName(name)
+    );
     uniq.sort((a, b) => a.localeCompare(b));
     return uniq.map((label) => ({ label, key: normalizeMarketName(label) }));
-  }, [markets, bets, gameRows, isGameScope]);
+  }, [markets, matkaItems, effectiveScope]);
 
-  const enriched = useMemo(() => {
-    return flat.map(({ x, r, idx }) => {
-      const points = Number(r?.points || 0) || 0;
-      const session = (r?.type || x?.session || '').toString().trim().toUpperCase();
-      const marketTitle = (x?.marketTitle || '').toString().trim() || 'MARKET';
-      const key = normalizeMarketName(marketTitle);
-      const fromList = marketByName.get(key);
-      const fromBet = x?.marketFromBet;
-      const mergedMarket = {
-        openingNumber: fromList?.openingNumber ?? fromBet?.openingNumber,
-        closingNumber: fromList?.closingNumber ?? fromBet?.closingNumber,
-      };
-      const computed = evaluateBet({
-        market: mergedMarket,
-        betNumberRaw: r?.number,
-        amount: points,
-        session,
-        ratesMap,
-      });
-
-      const storedState = (r?.settledState || '').toString();
-      const storedPayout = Number(r?.settledPayout || 0) || 0;
-      const finalVerdict =
-        storedState === 'won' || storedState === 'lost'
-          ? { ...computed, state: storedState, payout: storedPayout }
-          : computed;
-
-      return { x, r, idx, points, session, marketTitle, computedVerdict: computed, verdict: finalVerdict };
-    });
-  }, [flat, marketByName, ratesMap]);
-
-  const filtered = useMemo(() => {
-    return (enriched || []).filter((row) => {
-      if (selectedSessions.length > 0 && !selectedSessions.includes(row.session)) return false;
-
-      if (selectedMarkets.length > 0) {
-        const k = normalizeMarketName(row.marketTitle);
-        if (!selectedMarkets.includes(k)) return false;
-      }
-
-      if (selectedStatuses.length > 0) {
-        const st =
-          row.verdict.state === 'won' ? 'Win' : row.verdict.state === 'lost' ? 'Lost' : 'Pending';
-        if (!selectedStatuses.includes(st)) return false;
-      }
-      return true;
-    });
-  }, [enriched, selectedMarkets, selectedSessions, selectedStatuses]);
-
-  /** All (no status filter): newest first by time only. Win/Lost/Pending filters: Win block on top, then Lost, Pending; then by time. */
-  const winSortRank = (state) => (state === 'won' ? 0 : state === 'lost' ? 1 : 2);
-
-  const sortedFiltered = useMemo(() => {
-    const byTime = (a, b) => {
-      const ta = new Date(a.x?.createdAt || 0).getTime();
-      const tb = new Date(b.x?.createdAt || 0).getTime();
-      return tb - ta;
-    };
-    const list = [...filtered];
-    if (selectedStatuses.length === 0) {
-      return list.sort(byTime);
+  const categoryItems = useMemo(() => {
+    let base = allItems;
+    if (activeCategory !== 'all') {
+      base = allItems.filter((item) => item.category === activeCategory);
     }
-    return list.sort((a, b) => {
-      const d = winSortRank(a.verdict.state) - winSortRank(b.verdict.state);
-      if (d !== 0) return d;
-      return byTime(a, b);
-    });
-  }, [filtered, selectedStatuses]);
-
-  const filteredGameRows = useMemo(() => {
-    if (!(scope === 'games' || scope === 'game')) return [];
-    return (gameRows || [])
-      .filter((row) => {
-        if (selectedMarkets.length > 0 && !selectedMarkets.includes(row.marketKey)) return false;
-        if (selectedStatuses.length > 0 && !selectedStatuses.includes(row.statusLabel)) return false;
+    if (selectedGameFilter !== 'all') {
+      base = base.filter((item) => item.gameName === selectedGameFilter);
+    }
+    if ((activeCategory === 'markets' || activeCategory === 'all') && (selectedSessions.length > 0 || selectedMarkets.length > 0)) {
+      base = base.filter((item) => {
+        if (item.category !== 'markets') return selectedSessions.length === 0 && selectedMarkets.length === 0;
+        if (selectedSessions.length > 0 && !selectedSessions.includes(item.session)) return false;
+        if (selectedMarkets.length > 0 && !selectedMarkets.includes(item.marketKey)) return false;
         return true;
-      })
-      .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
-  }, [gameRows, scope, selectedMarkets, selectedStatuses]);
+      });
+    }
+    const q = searchTerm.trim().toLowerCase();
+    if (q) {
+      base = base.filter((item) => item.searchText.includes(q));
+    }
+    return base;
+  }, [allItems, activeCategory, selectedGameFilter, selectedSessions, selectedMarkets, searchTerm]);
 
-  const aviatorRoundRows = useMemo(() => {
-    if (!isGameDetailPage || selectedGameFromQuery !== 'Aviator') return [];
-    return buildGameRoundRows(gameTransactions, 'Aviator');
-  }, [gameTransactions, isGameDetailPage, selectedGameFromQuery]);
-  const funTimerRoundRows = useMemo(() => {
-    if (!isGameDetailPage || selectedGameFromQuery !== 'FunTimer') return [];
-    return buildAggregatedGameRoundRows(gameTransactions, 'FunTimer');
-  }, [gameTransactions, isGameDetailPage, selectedGameFromQuery]);
-  const rouletteRoundRows = useMemo(() => {
-    if (!isGameDetailPage || selectedGameFromQuery !== 'Roulette') return [];
-    return buildGameRoundRows(gameTransactions, 'Roulette');
-  }, [gameTransactions, isGameDetailPage, selectedGameFromQuery]);
+  const statusCounts = useMemo(() => {
+    let won = 0;
+    let lost = 0;
+    let pending = 0;
+    for (const item of categoryItems) {
+      if (item.status === 'won') won++;
+      else if (item.status === 'lost') lost++;
+      else pending++;
+    }
+    return { all: categoryItems.length, won, lost, pending };
+  }, [categoryItems]);
 
-  const filteredAviatorRoundRows = useMemo(() => {
-    if (selectedGameFromQuery === 'Aviator' && gameStatusFilter === 'won') {
-      return aviatorRoundRows.filter((x) => Number(x.betAmount || 0) < Number(x.cashOutAmount || 0));
-    }
-    if (selectedGameFromQuery === 'Aviator' && gameStatusFilter === 'lost') {
-      return aviatorRoundRows.filter((x) => Number(x.betAmount || 0) > Number(x.cashOutAmount || 0));
-    }
-    return aviatorRoundRows;
-  }, [aviatorRoundRows, gameStatusFilter, selectedGameFromQuery]);
-  const filteredFunTimerRoundRows = useMemo(() => {
-    if (selectedGameFromQuery === 'FunTimer' && gameStatusFilter === 'won') {
-      return funTimerRoundRows.filter((x) => Number(x.cashOutAmount || 0) > Number(x.betAmount || 0));
-    }
-    if (selectedGameFromQuery === 'FunTimer' && gameStatusFilter === 'lost') {
-      return funTimerRoundRows.filter((x) => Number(x.cashOutAmount || 0) <= Number(x.betAmount || 0));
-    }
-    return funTimerRoundRows;
-  }, [funTimerRoundRows, gameStatusFilter, selectedGameFromQuery]);
-  const filteredRouletteRoundRows = useMemo(() => {
-    if (selectedGameFromQuery === 'Roulette' && gameStatusFilter === 'won') {
-      return rouletteRoundRows.filter((x) => Number(x.betAmount || 0) < Number(x.cashOutAmount || 0));
-    }
-    if (selectedGameFromQuery === 'Roulette' && gameStatusFilter === 'lost') {
-      return rouletteRoundRows.filter((x) => Number(x.betAmount || 0) > Number(x.cashOutAmount || 0));
-    }
-    return rouletteRoundRows;
-  }, [rouletteRoundRows, gameStatusFilter, selectedGameFromQuery]);
+  const sortedVisibleItems = useMemo(() => {
+    const filtered =
+      statusFilter === 'all' ? categoryItems : categoryItems.filter((item) => item.status === statusFilter);
 
-  // Draft state for modal
-  const [draftSessions, setDraftSessions] = useState([]);
-  const [draftStatuses, setDraftStatuses] = useState([]);
-  const [draftMarkets, setDraftMarkets] = useState([]);
+    const list = [...filtered];
+    const winRank = (s) => (s === 'won' ? 0 : s === 'pending' ? 1 : 2);
+
+    list.sort((a, b) => {
+      if (sortBy === 'oldest') return a.timestamp - b.timestamp;
+      if (sortBy === 'highest-stake') return b.stake - a.stake || b.timestamp - a.timestamp;
+      if (sortBy === 'highest-win') return b.payout - a.payout || b.timestamp - a.timestamp;
+      if (sortBy === 'won-first') {
+        const r = winRank(a.status) - winRank(b.status);
+        return r !== 0 ? r : b.timestamp - a.timestamp;
+      }
+      return b.timestamp - a.timestamp;
+    });
+    return list;
+  }, [categoryItems, statusFilter, sortBy]);
+
+  const PAGE_SIZE = 25;
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [activeCategory, statusFilter, sortBy, searchTerm, selectedGameFilter, selectedSessions, selectedMarkets]);
+
+  const totalPages = Math.max(1, Math.ceil(sortedVisibleItems.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedItems = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return sortedVisibleItems.slice(start, start + PAGE_SIZE);
+  }, [sortedVisibleItems, safePage]);
+
+  const summary = useMemo(() => {
+    let totalStake = 0;
+    let totalWin = 0;
+    let wonCount = 0;
+    let settledCount = 0;
+    for (const item of sortedVisibleItems) {
+      totalStake += Number(item.stake || 0);
+      totalWin += Number(item.payout || 0);
+      if (item.status === 'won') {
+        wonCount++;
+        settledCount++;
+      } else if (item.status === 'lost') {
+        settledCount++;
+      }
+    }
+    return {
+      count: sortedVisibleItems.length,
+      totalStake,
+      totalWin,
+      net: totalWin - totalStake,
+      winRate: settledCount > 0 ? Math.round((wonCount / settledCount) * 100) : 0,
+    };
+  }, [sortedVisibleItems]);
 
   useEffect(() => {
     if (!isFilterOpen) return;
     setDraftSessions(selectedSessions);
-    setDraftStatuses(selectedStatuses);
     setDraftMarkets(selectedMarkets);
-  }, [isFilterOpen, selectedMarkets, selectedSessions, selectedStatuses]);
+  }, [isFilterOpen, selectedMarkets, selectedSessions]);
 
-  const toggleDraft = (arr, value, setArr) => {
+  const toggleDraft = (value, setArr) => {
     setArr((prev) => (prev.includes(value) ? prev.filter((x) => x !== value) : [...prev, value]));
   };
 
+  const handleCopyRef = async (ref) => {
+    const val = String(ref || '').trim();
+    if (!val) return;
+    try {
+      await navigator.clipboard?.writeText(val);
+      setCopiedId(val);
+      setTimeout(() => setCopiedId((prev) => (prev === val ? '' : prev)), 1500);
+    } catch {
+      // ignore
+    }
+  };
+
+  const activeCategoryLabel = CATEGORY_TABS.find((t) => t.id === activeCategory)?.label || 'All Bets';
+  const resolvedPageTitle = queryTitle && queryTitle !== 'Game Bet History' ? queryTitle : pageTitle;
+  const activeMatkaFilterCount = selectedSessions.length + selectedMarkets.length;
+
   return (
-    <div className="min-h-screen bg-white text-gray-800 px-3 sm:px-4 pt-3 pb-[calc(7rem+env(safe-area-inset-bottom,0px))]">
-      <div className="w-full max-w-7xl mx-auto">
-        {/* Header row */}
-        <div className="flex flex-col gap-3 mb-4">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
+    <div className="min-h-screen bg-[#0d1017] text-white px-3 sm:px-5 pt-2.5 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
+      <div className="w-full max-w-6xl mx-auto space-y-3">
+        {/* Compact Header + Inline Summary Metrics */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="!min-h-0 w-9 h-9 shrink-0 rounded-full bg-[#121722] border border-white/15 flex items-center justify-center text-white hover:border-amber-400/50 active:scale-95 transition"
+              aria-label="Back"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1 className="text-base sm:text-xl font-extrabold truncate text-white">{resolvedPageTitle}</h1>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border border-white/10 bg-[#121722] px-3 py-1.5 text-[11px] sm:text-xs">
+            <div>
+              <span className="text-slate-400">Bets </span>
+              <span className="font-bold tabular-nums text-white">{summary.count}</span>
+            </div>
+            <div>
+              <span className="text-slate-400">Staked </span>
+              <span className="font-bold tabular-nums text-white">{formatCurrency(summary.totalStake)}</span>
+            </div>
+            <div>
+              <span className="text-slate-400">Won </span>
+              <span className="font-bold tabular-nums text-emerald-400">{formatCurrency(summary.totalWin)}</span>
+            </div>
+            <div>
+              <span className="text-slate-400">Net </span>
+              <span className={`font-bold tabular-nums ${summary.net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
+                {summary.net >= 0 ? `+${formatCurrency(summary.net)}` : `-${formatCurrency(summary.net)}`}
+              </span>
+            </div>
+            <div className="hidden sm:block">
+              <span className="text-slate-400">Win Rate </span>
+              <span className="font-bold tabular-nums text-amber-300">{summary.winRate}%</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Clean Underline Tabs + Action Button */}
+        <div className="flex items-center justify-between gap-3 border-b border-white/[0.08]">
+          <div className="flex items-center gap-5 overflow-x-auto scrollbar-hidden">
+            {CATEGORY_TABS.map((tab) => {
+              const count = categoryCounts[tab.id] || 0;
+              const isActive = activeCategory === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveCategory(tab.id);
+                    setSelectedGameFilter('all');
+                    setStatusFilter('all');
+                  }}
+                  className={`!min-h-0 shrink-0 -mb-px inline-flex items-center gap-1.5 border-b-2 pb-2 text-xs sm:text-[13px] font-bold tracking-wide transition-colors ${
+                    isActive
+                      ? 'border-amber-400 text-white'
+                      : 'border-transparent text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {count > 0 && (
+                    <span
+                      className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                        isActive ? 'bg-amber-500/20 text-amber-300' : 'bg-white/[0.07] text-slate-400'
+                      }`}
+                    >
+                      {count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="pb-1.5 shrink-0 flex items-center gap-2">
+            {activeCategory === 'lottery' && (
               <button
                 type="button"
-                onClick={() => navigate(-1)}
-                className="w-10 h-10 rounded-full bg-gray-100 border border-gray-300 flex items-center justify-center text-gray-700 hover:bg-gray-200 active:scale-95 transition"
-                aria-label="Back"
+                onClick={() => navigate('/lottery')}
+                className="!min-h-0 rounded-lg border border-amber-400/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-300 hover:bg-amber-500/20"
               >
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-                </svg>
+                Play Lottery →
               </button>
-              <h1 className="text-xl sm:text-2xl font-bold truncate text-[#1B3150]">{effectivePageTitle}</h1>
-            </div>
-
-            {!isGameScope && (
+            )}
+            {(activeCategory === 'markets' || activeCategory === 'all') && (
               <button
                 type="button"
                 onClick={() => setIsFilterOpen(true)}
-                className="shrink-0 flex items-center gap-2 rounded-lg border-2 border-[#1B3150] px-3 py-2 text-[#1B3150] hover:bg-[#1B3150]/5 transition-colors"
-                aria-label="More filters"
-                title="Open / Close, markets, Pending"
+                className={`!min-h-0 flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                  activeMatkaFilterCount > 0
+                    ? 'border-amber-400 bg-amber-500/15 text-amber-300'
+                    : 'border-white/15 bg-[#121722] text-slate-300 hover:border-amber-400/50 hover:text-amber-300'
+                }`}
               >
-                <span className="text-sm font-semibold">Filter By</span>
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M3 4h18l-7 8v6l-4 2v-8L3 4z" />
                 </svg>
+                <span>Markets{activeMatkaFilterCount > 0 ? ` (${activeMatkaFilterCount})` : ''}</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Single Compact Filter & Sort Toolbar (No giant wrapper box) */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="relative flex-1 min-w-[200px] sm:max-w-xs">
+            <svg
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+              strokeWidth="2"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35" />
+            </svg>
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search game, market, number, ID..."
+              className="w-full h-9 rounded-xl border border-white/10 bg-[#121722] pl-8 pr-7 text-xs text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none"
+            />
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={() => setSearchTerm('')}
+                className="!min-h-0 absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-white"
+                aria-label="Clear search"
+              >
+                ✕
               </button>
             )}
           </div>
 
-          {!isGameScope && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">Result</span>
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Segmented Status Filter */}
+            <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#121722] p-0.5">
               {[
-                { key: 'all', label: 'All', statuses: [] },
-                { key: 'win', label: 'Win', statuses: ['Win'] },
-                { key: 'lost', label: 'Lost', statuses: ['Lost'] },
-              ].map(({ key, label, statuses }) => {
-                const isAll = key === 'all';
-                const active = isAll
-                  ? selectedStatuses.length === 0
-                  : selectedStatuses.length === 1 && selectedStatuses[0] === statuses[0];
+                { id: 'all', label: 'All', count: statusCounts.all },
+                { id: 'won', label: 'Won', count: statusCounts.won },
+                { id: 'lost', label: 'Lost', count: statusCounts.lost },
+                { id: 'pending', label: 'Pending', count: statusCounts.pending },
+              ].map((pill) => {
+                const active = statusFilter === pill.id;
                 return (
                   <button
-                    key={key}
+                    key={pill.id}
                     type="button"
-                    onClick={() => setSelectedStatuses(statuses)}
-                    className={`min-h-[40px] px-4 rounded-xl text-sm font-bold border-2 transition-colors ${
+                    onClick={() => setStatusFilter(pill.id)}
+                    className={`!min-h-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
                       active
-                        ? 'bg-[#1B3150] border-[#1B3150] text-white shadow-sm'
-                        : 'bg-white border-gray-300 text-[#1B3150] hover:border-[#1B3150]/40 hover:bg-gray-50'
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'text-slate-300 hover:text-white'
                     }`}
                   >
-                    {label}
+                    {pill.label}{pill.count > 0 ? ` ${pill.count}` : ''}
                   </button>
                 );
               })}
             </div>
-          )}
-        </div>
 
-        <div className={isGameScope ? 'space-y-4' : 'grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-3 md:gap-4'}>
-          {isGameScope ? (
-            !isGameDetailPage ? (
-              <div className="space-y-3">
-                {[
-                  { title: 'Aviator Bet History', key: 'Aviator', color: '#38bdf8', subtitle: 'You can view Aviator bet history' },
-                  { title: 'FunTimer Bet History', key: 'FunTimer', color: '#22c55e', subtitle: 'You can view FunTimer bet history' },
-                  { title: 'Roulette Bet History', key: 'Roulette', color: '#f97316', subtitle: 'You can view Roulette bet history' },
-                ].map((card) => (
-                  <button
-                    key={card.key}
-                    type="button"
-                    onClick={() =>
-                      navigate(
-                        `/bet-history?scope=games&game=${encodeURIComponent(card.key.toLowerCase())}&title=${encodeURIComponent(card.title)}`
-                      )
-                    }
-                    className="w-full rounded-2xl p-4 flex items-center justify-between border border-gray-200 bg-white shadow-md transition-colors hover:border-[#1B3150]"
-                  >
-                    <span className="flex items-center gap-4">
-                      <span
-                        className="w-14 h-14 rounded-full flex items-center justify-center text-black shadow-[0_10px_20px_rgba(0,0,0,0.35)]"
-                        style={{ backgroundColor: card.color }}
-                        aria-hidden
-                      >
-                        <svg className="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 6v6l4 2" />
-                          <circle cx="12" cy="12" r="8" />
-                        </svg>
-                      </span>
-                      <span className="text-left">
-                        <span className="block text-lg font-semibold text-gray-900">{card.title}</span>
-                        <span className="block text-sm text-gray-600">{card.subtitle}</span>
-                      </span>
-                    </span>
-                    <span className="w-9 h-9 rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center text-gray-600">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5l7 7-7 7" />
-                      </svg>
-                    </span>
-                  </button>
+            {gameFilterOptions.length > 1 && (
+              <select
+                value={selectedGameFilter}
+                onChange={(e) => setSelectedGameFilter(e.target.value)}
+                aria-label="Filter by game"
+                className="h-9 rounded-xl border border-white/10 bg-[#121722] px-2.5 text-xs font-semibold text-white focus:border-amber-400 focus:outline-none"
+              >
+                <option value="all">
+                  {activeCategory === 'casino'
+                    ? 'All Casino'
+                    : activeCategory === 'markets'
+                      ? 'All Markets'
+                      : activeCategory === 'lottery'
+                        ? 'All Lottery'
+                        : 'All Games'}
+                </option>
+                {gameFilterOptions.map((gName) => (
+                  <option key={gName} value={gName}>
+                    {gName}
+                  </option>
                 ))}
-              </div>
-            ) : (
-              <>
-                {selectedGameFromQuery === 'Aviator' && (
-                  <section className="p-0">
-                    <h3 className="text-base sm:text-lg font-bold text-[#1B3150] mb-3">Aviator Bet History</h3>
-                    <div className="flex flex-wrap items-center gap-2 mb-3">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">Result</span>
-                      {[
-                        { key: 'all', label: 'All' },
-                        { key: 'won', label: 'Win' },
-                        { key: 'lost', label: 'Lost' },
-                      ].map((f) => {
-                        const active = gameStatusFilter === f.key;
-                        return (
-                          <button
-                            key={f.key}
-                            type="button"
-                            onClick={() => setGameStatusFilter(f.key)}
-                            className={`min-h-[38px] px-4 rounded-xl text-sm font-bold border-2 transition-colors ${
-                              active
-                                ? 'bg-[#1B3150] border-[#1B3150] text-white shadow-sm'
-                                : 'bg-white border-gray-300 text-[#1B3150] hover:border-[#1B3150]/40 hover:bg-gray-50'
-                            }`}
-                          >
-                            {f.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {filteredAviatorRoundRows.length === 0 ? (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-                        {userId ? 'No Aviator records found for selected filter.' : 'Please login to see your Aviator bet history.'}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4">
-                        {filteredAviatorRoundRows.map((row) => (
-                          <AviatorBetHistoryCard
-                            key={row.key}
-                            index={row.index}
-                            betId={row.betId}
-                            userName={userName}
-                            betAmount={row.betAmount}
-                            cashOutAmount={row.cashOutAmount}
-                            timeFormatted={row.timeFormatted}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                )}
-                {selectedGameFromQuery === 'FunTimer' && (
-                  <section className="p-0">
-                    <h3 className="text-base sm:text-lg font-bold text-[#1B3150] mb-3">FunTimer Bet History</h3>
-                    <div className="flex flex-wrap items-center gap-2 mb-3">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">Result</span>
-                      {[
-                        { key: 'all', label: 'All' },
-                        { key: 'won', label: 'Win' },
-                        { key: 'lost', label: 'Lost' },
-                      ].map((f) => {
-                        const active = gameStatusFilter === f.key;
-                        return (
-                          <button
-                            key={f.key}
-                            type="button"
-                            onClick={() => setGameStatusFilter(f.key)}
-                            className={`min-h-[38px] px-4 rounded-xl text-sm font-bold border-2 transition-colors ${
-                              active
-                                ? 'bg-[#1B3150] border-[#1B3150] text-white shadow-sm'
-                                : 'bg-white border-gray-300 text-[#1B3150] hover:border-[#1B3150]/40 hover:bg-gray-50'
-                            }`}
-                          >
-                            {f.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {filteredFunTimerRoundRows.length === 0 ? (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-                        {userId ? 'No FunTimer records found for selected filter.' : 'Please login to see your FunTimer bet history.'}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4">
-                        {filteredFunTimerRoundRows.map((row) => (
-                          <FunTimerBetHistoryCard
-                            key={row.key}
-                            index={row.index}
-                            betId={row.betId}
-                            userName={userName}
-                            betNumber={row.betNumber}
-                            betAmount={row.betAmount}
-                            winAmount={row.cashOutAmount}
-                            statusLabel={Number(row.cashOutAmount || 0) > Number(row.betAmount || 0) ? 'Won' : 'Lost'}
-                            timeFormatted={row.timeFormatted}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                )}
-                {selectedGameFromQuery === 'Roulette' && (
-                  <section className="p-0">
-                    <h3 className="text-base sm:text-lg font-bold text-[#1B3150] mb-3">Roulette Bet History</h3>
-                    <div className="flex flex-wrap items-center gap-2 mb-3">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 mr-1">Result</span>
-                      {[
-                        { key: 'all', label: 'All' },
-                        { key: 'won', label: 'Win' },
-                        { key: 'lost', label: 'Lost' },
-                      ].map((f) => {
-                        const active = gameStatusFilter === f.key;
-                        return (
-                          <button
-                            key={f.key}
-                            type="button"
-                            onClick={() => setGameStatusFilter(f.key)}
-                            className={`min-h-[38px] px-4 rounded-xl text-sm font-bold border-2 transition-colors ${
-                              active
-                                ? 'bg-[#1B3150] border-[#1B3150] text-white shadow-sm'
-                                : 'bg-white border-gray-300 text-[#1B3150] hover:border-[#1B3150]/40 hover:bg-gray-50'
-                            }`}
-                          >
-                            {f.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {filteredRouletteRoundRows.length === 0 ? (
-                      <div className="rounded-xl border border-gray-200 bg-gray-50 p-4 text-sm text-gray-600">
-                        {userId ? 'No Roulette records found for selected filter.' : 'Please login to see your Roulette bet history.'}
-                      </div>
-                    ) : (
-                      <div className="grid grid-cols-2 md:grid-cols-2 xl:grid-cols-4 2xl:grid-cols-5 gap-3 lg:gap-4">
-                        {filteredRouletteRoundRows.map((row) => (
-                          <RouletteBetHistoryCard
-                            key={row.key}
-                            index={row.index}
-                            betId={row.betId}
-                            userName={userName}
-                            betNumber={row.betNumber}
-                            betAmount={row.betAmount}
-                            winAmount={row.cashOutAmount}
-                            timeFormatted={row.timeFormatted}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </section>
-                )}
-              </>
-            )
-          ) : isLoading ? (
-            <div className="rounded-xl border-2 border-gray-200 bg-gray-50 p-6 text-center text-gray-600 col-span-2 lg:col-span-3 xl:col-span-4">
-              Loading bet history...
-            </div>
-          ) : sortedFiltered.length === 0 ? (
-            <div className="rounded-xl border-2 border-gray-200 bg-gray-50 p-6 text-center text-gray-600 col-span-2 lg:col-span-3 xl:col-span-4">
-              {userId ? 'No bets found.' : 'Please login to see your bet history.'}
-            </div>
-          ) : (
-            sortedFiltered.map(({ x, r, idx, points, session, marketTitle, verdict }, i) => {
-              const betValue = r?.number != null ? renderBetNumber(r.number) : '-';
-              const statusLabel =
-                verdict.state === 'won' ? 'Win' : verdict.state === 'lost' ? 'Lost' : 'Pending';
-              const betId = r?.id ?? x.id;
+              </select>
+            )}
 
-              return (
-                <BetHistoryCard
-                  key={`${x.id}-${r?.id ?? idx}`}
-                  index={i + 1}
-                  betId={betId}
-                  userName={userName}
-                  session={session}
-                  marketTitle={marketTitle.toUpperCase()}
-                  gameLabel={shortGameLabel(x?.labelKey)}
-                  betValue={betValue}
-                  betAmount={points}
-                  winPayout={verdict.payout}
-                  statusLabel={statusLabel}
-                  timeFormatted={formatTxnTime(x?.createdAt)}
-                />
-              );
-            })
-          )}
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+              aria-label="Sort bet history"
+              className="h-9 rounded-xl border border-white/10 bg-[#121722] px-2.5 text-xs font-semibold text-amber-300 focus:border-amber-400 focus:outline-none"
+            >
+              {SORT_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            {activeMatkaFilterCount > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSessions([]);
+                  setSelectedMarkets([]);
+                }}
+                className="!min-h-0 text-[11px] font-semibold text-amber-400 hover:text-amber-300"
+              >
+                Reset
+              </button>
+            )}
+          </div>
         </div>
+
+        {/* Content: Compact Ledger Table on Desktop + Compact Cards on Mobile */}
+        {isLoading ? (
+          <div className="rounded-xl border border-white/10 bg-[#121722] py-8 text-center text-xs text-slate-400">
+            Loading bet history...
+          </div>
+        ) : sortedVisibleItems.length === 0 ? (
+          <div className="flex flex-col items-center justify-center rounded-xl border border-white/[0.08] bg-[#121722]/70 py-10 px-4 text-center">
+            <div className="text-sm font-bold text-white">
+              {userId ? `No ${activeCategoryLabel.toLowerCase()} records found` : 'Login required to view bet history'}
+            </div>
+            <p className="mt-1 text-xs text-slate-400">
+              {userId
+                ? 'Your placed bets across Markets, Casino and Lottery will appear here.'
+                : 'Sign in to track your bets, wins and payouts.'}
+            </p>
+            {userId && activeCategory !== 'all' && categoryCounts.all > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCategory('all');
+                  setStatusFilter('all');
+                  setSelectedGameFilter('all');
+                }}
+                className="!min-h-0 mt-3 rounded-lg bg-amber-500 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-400"
+              >
+                View All Bets ({categoryCounts.all})
+              </button>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Desktop Data Table (Crisp, High-Info, Scannable) */}
+            <div className="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-[#121722]">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-white/[0.08] bg-[#0b0e14] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    <th className="py-2.5 pl-3.5 pr-2 w-10">#</th>
+                    <th className="py-2.5 px-2.5">Time</th>
+                    <th className="py-2.5 px-2.5">Type</th>
+                    <th className="py-2.5 px-2.5">Game / Market</th>
+                    <th className="py-2.5 px-2.5">Pick / Round</th>
+                    <th className="py-2.5 px-2.5 text-right">Stake</th>
+                    <th className="py-2.5 px-2.5 text-right">Payout</th>
+                    <th className="py-2.5 px-2.5 text-right">Net P&amp;L</th>
+                    <th className="py-2.5 px-2.5 text-center">Status</th>
+                    <th className="py-2.5 pl-2 pr-3.5 text-right">Ref ID</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06] text-xs">
+                  {paginatedItems.map((item, idx) => {
+                    const rowNumber = (safePage - 1) * PAGE_SIZE + idx + 1;
+                    const isCopied = copiedId && copiedId === String(item.refId || '').trim();
+                    return (
+                      <tr key={item.uid} className="hover:bg-white/[0.03] transition-colors">
+                        <td className="py-2.5 pl-3.5 pr-2 font-mono text-[11px] text-slate-500 tabular-nums">{rowNumber}</td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap text-slate-300 tabular-nums">{item.timeFormatted}</td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap">
+                          <span className={`inline-block rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${CATEGORY_BADGE_TONE[item.category] || 'border-white/15 bg-white/5 text-slate-300'}`}>
+                            {item.categoryBadge}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-2.5 max-w-[220px]">
+                          <div className="font-bold text-white truncate uppercase" title={item.title}>{item.title}</div>
+                          <div className="text-[11px] text-slate-400 truncate capitalize">{item.subtitle}</div>
+                        </td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap font-semibold text-amber-300 tabular-nums">{item.pick}</td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap text-right font-semibold text-white tabular-nums">{formatCurrency(item.stake)}</td>
+                        <td className={`py-2.5 px-2.5 whitespace-nowrap text-right font-semibold tabular-nums ${item.payout > 0 ? 'text-emerald-400' : 'text-slate-500'}`}>
+                          {item.payout > 0 ? formatCurrency(item.payout) : '—'}
+                        </td>
+                        <td className={`py-2.5 px-2.5 whitespace-nowrap text-right font-bold tabular-nums ${item.net == null ? 'text-amber-300' : item.net > 0 ? 'text-emerald-400' : item.net < 0 ? 'text-rose-400' : 'text-slate-300'}`}>
+                          {item.net == null
+                            ? 'Pending'
+                            : item.net > 0
+                              ? `+${formatCurrency(item.net)}`
+                              : item.net < 0
+                                ? `-${formatCurrency(item.net)}`
+                                : formatCurrency(0)}
+                        </td>
+                        <td className="py-2.5 px-2.5 whitespace-nowrap text-center">
+                          <span className={`inline-block rounded-full border px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider ${STATUS_BADGE_TONE[item.status] || STATUS_BADGE_TONE.pending}`}>
+                            {item.statusLabel}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pl-2 pr-3.5 whitespace-nowrap text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyRef(item.refId)}
+                            className="!min-h-0 inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-mono text-[11px] text-slate-400 hover:bg-white/[0.07] hover:text-amber-300"
+                            title={item.refId}
+                          >
+                            {isCopied ? 'Copied' : `#${shortId(item.refId)}`}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 md:hidden">
+              {paginatedItems.map((item, idx) => item.renderCard((safePage - 1) * PAGE_SIZE + idx + 1))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  disabled={safePage <= 1}
+                  className="!min-h-0 px-3 py-1.5 rounded-lg border border-white/15 bg-[#121722] text-xs font-semibold text-amber-400 disabled:opacity-40"
+                >
+                  Prev
+                </button>
+                <span className="text-xs text-slate-300 tabular-nums">
+                  Page {safePage} of {totalPages}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  disabled={safePage >= totalPages}
+                  className="!min-h-0 px-3 py-1.5 rounded-lg border border-white/15 bg-[#121722] text-xs font-semibold text-amber-400 disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      {/* Filter modal (as per screenshot) */}
-      {!isGameScope && isFilterOpen ? (
+      {/* Market & Session Filter Modal */}
+      {isFilterOpen && (
         <div className="fixed inset-0 z-[999] flex items-center justify-center px-3 sm:px-4">
           <button
             type="button"
-            className="absolute inset-0 bg-black/60"
+            className="absolute inset-0 bg-black/75 backdrop-blur-sm"
             aria-label="Close filter"
             onClick={() => setIsFilterOpen(false)}
           />
-
-          <div className="relative w-full max-w-md rounded-[28px] overflow-hidden shadow-xl border-2 border-gray-300 bg-white">
-            <div className="bg-[#1B3150] text-white text-center py-4 text-2xl font-extrabold border-b border-gray-300">
-              Filter Type
+          <div className="relative w-full max-w-md rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#121722]">
+            <div className="bg-[#0b0e14] text-amber-400 text-center py-3 text-base font-extrabold border-b border-white/10">
+              Filter Matka Markets
             </div>
 
-            <div className="bg-white text-gray-800">
-              <div className="px-5 py-4 max-h-[70vh] overflow-y-auto">
-                <div className="text-lg font-bold text-[#1B3150] mb-3">By Game Type</div>
-                <div className="flex items-center justify-around gap-6 pb-4">
-                  <label className="flex items-center gap-3 text-base sm:text-lg text-gray-700">
-                    <input
-                      type="checkbox"
-                      className="w-6 h-6 accent-[#1B3150]"
-                      checked={draftSessions.includes('OPEN')}
-                      onChange={() => toggleDraft(draftSessions, 'OPEN', setDraftSessions)}
-                    />
-                    Open
-                  </label>
-                  <label className="flex items-center gap-3 text-base sm:text-lg text-gray-700">
-                    <input
-                      type="checkbox"
-                      className="w-6 h-6 accent-[#1B3150]"
-                      checked={draftSessions.includes('CLOSE')}
-                      onChange={() => toggleDraft(draftSessions, 'CLOSE', setDraftSessions)}
-                    />
-                    Close
-                  </label>
-                </div>
-
-                <div className="h-px bg-gray-300 my-3" />
-
-                <div className="text-lg font-bold text-[#1B3150] mb-3">By Winning Status</div>
-                <div className="flex items-center justify-around gap-3 pb-4">
-                  {['Win', 'Lost', 'Pending'].map((s) => (
-                    <label key={s} className="flex items-center gap-3 text-base sm:text-lg text-gray-700">
+            <div className="bg-[#121722] text-white">
+              <div className="px-4 py-3 max-h-[60vh] overflow-y-auto">
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Session</div>
+                <div className="flex items-center gap-6 pb-3">
+                  {['OPEN', 'CLOSE'].map((sess) => (
+                    <label key={sess} className="flex items-center gap-2 text-sm font-semibold text-slate-200 cursor-pointer">
                       <input
                         type="checkbox"
-                        className="w-6 h-6 accent-[#1B3150]"
-                        checked={draftStatuses.includes(s)}
-                        onChange={() => toggleDraft(draftStatuses, s, setDraftStatuses)}
+                        className="w-4 h-4 accent-amber-500"
+                        checked={draftSessions.includes(sess)}
+                        onChange={() => toggleDraft(sess, setDraftSessions)}
                       />
-                      {s}
+                      {sess}
                     </label>
                   ))}
                 </div>
 
-                <div className="h-px bg-gray-300 my-3" />
+                <div className="h-px bg-white/10 my-2.5" />
 
-                <div className="text-lg font-bold text-[#1B3150] mb-3">By Games</div>
-                <div className="space-y-3 pb-2">
-                  {marketOptions.map((name) => (
+                <div className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Markets</div>
+                <div className="space-y-1.5 pb-1">
+                  {marketOptions.map((m) => (
                     <label
-                      key={name.key}
-                      className="flex items-center gap-4 bg-gray-50 rounded-xl border-2 border-gray-300 shadow-sm px-4 py-4 hover:border-gray-400 transition-colors"
+                      key={m.key}
+                      className="flex items-center gap-3 bg-[#0b0e14] rounded-xl border border-white/10 px-3 py-2.5 hover:border-amber-400/50 transition-colors cursor-pointer"
                     >
                       <input
                         type="checkbox"
-                        className="w-6 h-6 accent-[#1B3150]"
-                        checked={draftMarkets.includes(name.key)}
-                        onChange={() => toggleDraft(draftMarkets, name.key, setDraftMarkets)}
+                        className="w-4 h-4 accent-amber-500"
+                        checked={draftMarkets.includes(m.key)}
+                        onChange={() => toggleDraft(m.key, setDraftMarkets)}
                       />
-                      <span className="text-sm sm:text-base font-semibold tracking-wide text-gray-800">
-                        {name.label.toUpperCase()}
+                      <span className="text-xs sm:text-sm font-semibold tracking-wide text-white">
+                        {m.label.toUpperCase()}
                       </span>
                     </label>
                   ))}
                 </div>
               </div>
 
-              <div className="px-5 pb-5 pt-3">
-                <div className="grid grid-cols-2 gap-4">
-                  <button
-                    type="button"
-                    onClick={() => setIsFilterOpen(false)}
-                    className="rounded-full bg-gray-100 border-2 border-gray-300 text-gray-700 font-bold py-4 text-base sm:text-lg shadow-md active:scale-[0.99] hover:border-gray-400 hover:bg-gray-200 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedSessions(draftSessions);
-                      setSelectedStatuses(draftStatuses);
-                      setSelectedMarkets(draftMarkets);
-                      setIsFilterOpen(false);
-                    }}
-                    className="rounded-full bg-gradient-to-r bg-[#1B3150] text-white font-extrabold py-4 text-base sm:text-lg shadow-md active:scale-[0.99] hover:bg-[#152842] transition-colors"
-                  >
-                    Filter
-                  </button>
-                </div>
+              <div className="px-4 pb-4 pt-2.5 border-t border-white/10 grid grid-cols-3 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftSessions([]);
+                    setDraftMarkets([]);
+                  }}
+                  className="!min-h-0 rounded-xl bg-[#0b0e14] border border-white/15 text-slate-300 font-bold py-2.5 text-xs hover:border-white/30"
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsFilterOpen(false)}
+                  className="!min-h-0 rounded-xl bg-[#0b0e14] border border-white/15 text-slate-300 font-bold py-2.5 text-xs hover:border-white/30"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedSessions(draftSessions);
+                    setSelectedMarkets(draftMarkets);
+                    setIsFilterOpen(false);
+                  }}
+                  className="!min-h-0 rounded-xl bg-amber-500 text-slate-950 font-extrabold py-2.5 text-xs hover:bg-amber-400"
+                >
+                  Apply
+                </button>
               </div>
             </div>
           </div>
         </div>
-      ) : null}
+      )}
     </div>
   );
 };
 
 export default BetHistory;
-

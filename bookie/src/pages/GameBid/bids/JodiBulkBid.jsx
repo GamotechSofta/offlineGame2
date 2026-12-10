@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import BookieBidLayout from '../BookieBidLayout';
 import { usePlayerBet } from '../PlayerBetContext';
 import { useBetCart } from '../BetCartContext';
@@ -40,11 +40,12 @@ const JodiBulkBid = ({ title, gameType, betType, embedInSingleScroll = false, fi
         setSelectedDate(newDate);
     };
 
-    const showWarning = (msg) => {
+    const warnTimerRef = useRef(null);
+    const showWarning = useCallback((msg) => {
         setWarning(msg);
-        window.clearTimeout(showWarning._t);
-        showWarning._t = window.setTimeout(() => setWarning(''), 2400);
-    };
+        window.clearTimeout(warnTimerRef.current);
+        warnTimerRef.current = window.setTimeout(() => setWarning(''), 2400);
+    }, []);
 
     useEffect(() => {
         if (session !== 'OPEN') setSession('OPEN');
@@ -62,36 +63,68 @@ const JodiBulkBid = ({ title, gameType, betType, embedInSingleScroll = false, fi
     const colApplyTimersRef = useRef({});
     const APPLY_DELAY_MS = 600;
 
+    const applyRow = useCallback((r, pts) => {
+        const p = Number(pts);
+        if (!p || p <= 0) { showWarning('Please enter points.'); return; }
+        setCells((prev) => {
+            const next = { ...prev };
+            for (const c of DIGITS) {
+                const key = `${r}${c}`;
+                const cur = Number(next[key] || 0) || 0;
+                next[key] = String(cur + p);
+            }
+            return next;
+        });
+        setRowBulk((prev) => ({ ...prev, [r]: '' }));
+    }, [showWarning]);
+
+    const applyCol = useCallback((c, pts) => {
+        const p = Number(pts);
+        if (!p || p <= 0) { showWarning('Please enter points.'); return; }
+        setCells((prev) => {
+            const next = { ...prev };
+            for (const r of DIGITS) {
+                const key = `${r}${c}`;
+                const cur = Number(next[key] || 0) || 0;
+                next[key] = String(cur + p);
+            }
+            return next;
+        });
+        setColBulk((prev) => ({ ...prev, [c]: '' }));
+    }, [showWarning]);
+
     // Auto-apply row/column Pts after typing (no Enter or blur needed)
     useEffect(() => {
+        const timersRef = rowApplyTimersRef.current;
         const timers = {};
         DIGITS.forEach((r) => {
             const val = rowBulk[r];
             if (!val || Number(val) <= 0) return;
-            if (rowApplyTimersRef.current[r]) clearTimeout(rowApplyTimersRef.current[r]);
+            if (timersRef[r]) clearTimeout(timersRef[r]);
             timers[r] = setTimeout(() => {
                 applyRow(r, val);
-                rowApplyTimersRef.current[r] = null;
+                timersRef[r] = null;
             }, APPLY_DELAY_MS);
-            rowApplyTimersRef.current[r] = timers[r];
+            timersRef[r] = timers[r];
         });
-        return () => DIGITS.forEach((r) => { if (rowApplyTimersRef.current[r]) clearTimeout(rowApplyTimersRef.current[r]); });
-    }, [rowBulk]);
+        return () => DIGITS.forEach((r) => { if (timersRef[r]) clearTimeout(timersRef[r]); });
+    }, [rowBulk, applyRow]);
 
     useEffect(() => {
+        const timersRef = colApplyTimersRef.current;
         const timers = {};
         DIGITS.forEach((c) => {
             const val = colBulk[c];
             if (!val || Number(val) <= 0) return;
-            if (colApplyTimersRef.current[c]) clearTimeout(colApplyTimersRef.current[c]);
+            if (timersRef[c]) clearTimeout(timersRef[c]);
             timers[c] = setTimeout(() => {
                 applyCol(c, val);
-                colApplyTimersRef.current[c] = null;
+                timersRef[c] = null;
             }, APPLY_DELAY_MS);
-            colApplyTimersRef.current[c] = timers[c];
+            timersRef[c] = timers[c];
         });
-        return () => DIGITS.forEach((c) => { if (colApplyTimersRef.current[c]) clearTimeout(colApplyTimersRef.current[c]); });
-    }, [colBulk]);
+        return () => DIGITS.forEach((c) => { if (timersRef[c]) clearTimeout(timersRef[c]); });
+    }, [colBulk, applyCol]);
 
     const rows = useMemo(() => {
         const out = [];
@@ -106,36 +139,6 @@ const JodiBulkBid = ({ title, gameType, betType, embedInSingleScroll = false, fi
     }, [cells, session]);
 
     const canSubmit = rows.length > 0;
-
-    const applyRow = (r, pts) => {
-        const p = Number(pts);
-        if (!p || p <= 0) { showWarning('Please enter points.'); return; }
-        setCells((prev) => {
-            const next = { ...prev };
-            for (const c of DIGITS) {
-                const key = `${r}${c}`;
-                const cur = Number(next[key] || 0) || 0;
-                next[key] = String(cur + p);
-            }
-            return next;
-        });
-        setRowBulk((prev) => ({ ...prev, [r]: '' }));
-    };
-
-    const applyCol = (c, pts) => {
-        const p = Number(pts);
-        if (!p || p <= 0) { showWarning('Please enter points.'); return; }
-        setCells((prev) => {
-            const next = { ...prev };
-            for (const r of DIGITS) {
-                const key = `${r}${c}`;
-                const cur = Number(next[key] || 0) || 0;
-                next[key] = String(cur + p);
-            }
-            return next;
-        });
-        setColBulk((prev) => ({ ...prev, [c]: '' }));
-    };
 
     const applyAllQuickPoints = (pts) => {
         const p = Number(pts);

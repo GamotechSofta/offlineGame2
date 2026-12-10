@@ -43,7 +43,7 @@ export default function ResultDatePicker({
   maxDate,
   label = 'Select Date',
   buttonClassName = '',
-  labelClassName = 'text-gray-600',
+  labelClassName = 'text-slate-300',
 }) {
   const max = useMemo(() => maxDate || new Date(), [maxDate]);
   const safeValue = useMemo(() => clampToMax(value || new Date(), max), [value, max]);
@@ -129,7 +129,7 @@ export default function ResultDatePicker({
           onClick={() => setOpen(true)}
           className={
             buttonClassName ||
-            'px-5 py-2.5 rounded-full bg-gray-50 border-2 border-gray-300 text-gray-800 font-bold shadow-sm hover:border-[#1B3150] transition-colors'
+            'px-5 py-2.5 rounded-full bg-[#121722] border border-white/15 text-white font-bold shadow-sm hover:border-amber-400/50 transition-colors'
           }
           aria-label="Open calendar"
         >
@@ -146,15 +146,15 @@ export default function ResultDatePicker({
             onClick={() => setOpen(false)}
           />
 
-          <div className="relative w-full max-w-md rounded-3xl overflow-hidden border border-white/10 shadow-[0_25px_80px_rgba(0,0,0,0.65)] bg-[#202124]">
+          <div className="relative w-full max-w-md rounded-3xl overflow-hidden border border-white/15 shadow-[0_25px_80px_rgba(0,0,0,0.75)] bg-[#121722]">
             {/* Header */}
-            <div className="bg-[#0b2b55] px-6 py-5 border-b border-white/10">
-              <div className="text-white/80 text-sm tracking-widest font-semibold">SELECT DATE</div>
+            <div className="bg-[#0b0e14] px-6 py-5 border-b border-white/10">
+              <div className="text-amber-400 text-xs tracking-widest font-bold">SELECT DATE</div>
               <div className="mt-2 flex items-center justify-between gap-4">
                 <div className="text-white text-3xl sm:text-4xl font-light">
                   {draft.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                 </div>
-                <div className="w-10 h-10 rounded-full bg-white/20 border border-white/30 flex items-center justify-center text-white">
+                <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400">
                   {/* pencil icon */}
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M11 4h2m-1 0v0m8.485 2.515a2.121 2.121 0 010 3L9 21H4v-5L16.485 6.515a2.121 2.121 0 013 0z" />
@@ -164,25 +164,25 @@ export default function ResultDatePicker({
             </div>
 
             {/* Calendar */}
-            <div className="bg-white text-black px-5 py-4">
+            <div className="bg-[#121722] text-white px-5 py-4">
               <div className="flex items-center justify-between mb-4">
                 <button
                   type="button"
                   onClick={handlePrev}
-                  className="w-10 h-10 rounded-full hover:bg-black/5 flex items-center justify-center"
+                  className="w-10 h-10 rounded-full hover:bg-white/[0.06] text-slate-200 flex items-center justify-center"
                   aria-label="Previous month"
                 >
                   <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
                   </svg>
                 </button>
-                <div className="text-lg font-semibold text-gray-700">{monthLabel(viewYear, viewMonth)}</div>
+                <div className="text-lg font-semibold text-white">{monthLabel(viewYear, viewMonth)}</div>
                 <button
                   type="button"
                   onClick={handleNext}
                   disabled={!canGoNext}
-                  className={`w-10 h-10 rounded-full flex items-center justify-center ${
-                    canGoNext ? 'hover:bg-black/5' : 'opacity-30 cursor-not-allowed'
+                  className={`w-10 h-10 rounded-full flex items-center justify-center text-slate-200 ${
+                    canGoNext ? 'hover:bg-white/[0.06]' : 'opacity-30 cursor-not-allowed'
                   }`}
                   aria-label="Next month"
                 >
@@ -192,9 +192,9 @@ export default function ResultDatePicker({
                 </button>
               </div>
 
-              <div className="grid grid-cols-7 text-center text-xs text-gray-500 font-semibold mb-2">
-                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d) => (
-                  <div key={d} className="py-1">
+              <div className="grid grid-cols-7 text-center text-xs text-slate-400 font-semibold mb-2">
+                {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, i) => (
+                  <div key={`${d}-${i}`} className="py-1">
                     {d}
                   </div>
                 ))}
@@ -211,12 +211,12 @@ export default function ResultDatePicker({
                       type="button"
                       disabled={disabled}
                       onClick={() => setDraft(d)}
-                      className={`h-10 w-10 mx-auto rounded-full flex items-center justify-center text-sm transition-colors ${
+                      className={`!min-h-0 h-10 w-10 mx-auto rounded-full flex items-center justify-center text-sm transition-colors ${
                         selected
-                          ? 'bg-[#1B3150] text-white'
+                          ? 'bg-amber-500 text-slate-950 font-bold'
                           : disabled
-                            ? 'text-gray-300 cursor-not-allowed'
-                            : 'text-gray-700 hover:bg-gray-100'
+                            ? 'text-slate-600 cursor-not-allowed'
+                            : 'text-slate-200 hover:bg-white/10'
                       }`}
                       aria-label={`Day ${d.getDate()}`}
                     >
@@ -228,11 +228,11 @@ export default function ResultDatePicker({
             </div>
 
             {/* Actions */}
-            <div className="bg-white px-5 py-4 flex items-center justify-end gap-6">
+            <div className="bg-[#121722] border-t border-white/10 px-5 py-4 flex items-center justify-end gap-6">
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-[#1B3150] font-semibold tracking-wide hover:opacity-80"
+                className="text-slate-400 font-semibold tracking-wide hover:text-white"
               >
                 CANCEL
               </button>
@@ -243,7 +243,7 @@ export default function ResultDatePicker({
                   onChange?.(next);
                   setOpen(false);
                 }}
-                className="text-[#1B3150] font-semibold tracking-wide hover:opacity-80"
+                className="text-amber-400 font-semibold tracking-wide hover:text-amber-300"
               >
                 OK
               </button>

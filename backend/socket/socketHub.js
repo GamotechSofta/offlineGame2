@@ -5,6 +5,8 @@ import { getOrCreatePick, resolveHintQuestionTextByPosition } from '../services/
 import { noteSocketEmit, noteSocketListener } from '../services/traceMetricsService.js';
 import { setWalletSocketIo, playerWalletRoom } from './walletSocketBridge.js';
 import { setBookiePanelSocketIo, bookiePanelRoom, emitBookiePanelBalanceUpdate } from './bookiePanelSocketBridge.js';
+import Admin from '../models/admin/admin.js';
+import { verifyAdminToken } from '../utils/adminJwt.js';
 import { extractUserTokenFromSocketHandshake, resolveActivePlayerUserIdFromToken } from '../utils/playerSocketAuth.js';
 import { extractBookiePanelTokenFromSocket, resolveBookiePanelAdminFromToken } from '../utils/bookiePanelSocketAuth.js';
 import { notifyPlayerWalletBalance } from '../utils/playerWalletNotify.js';
@@ -139,9 +141,15 @@ function scheduleNextSlotChangeCheck() {
   }
   const nextDelayMs = Math.min(...slotModes.map((mode) => getNextSlotChangeDelayMs(mode)));
   slotChangeTimerId = setTimeout(async () => {
-    emitSlotUpdates();
-    await Promise.all(slotModes.map((mode) => emitHintUpdatesForMode(mode)));
-    scheduleNextSlotChangeCheck();
+    try {
+      emitSlotUpdates();
+      await Promise.all(slotModes.map((mode) => emitHintUpdatesForMode(mode)));
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error(JSON.stringify({ tag: '[socket:slot-timer:error]', message: err?.message || String(err) }));
+    } finally {
+      scheduleNextSlotChangeCheck();
+    }
   }, nextDelayMs);
 }
 
@@ -190,11 +198,30 @@ export function initQuizSocket(httpServer, opts) {
       }
     });
 
-    socket.on('admin:subscribe', () => {
+    socket.on('admin:subscribe', async (payload = {}) => {
       noteSocketListener('admin:subscribe', socket.listeners('admin:subscribe').length);
-      socket.join(ADMIN_ROOM);
-      noteSocketEmit('admin:subscribed');
-      socket.emit('admin:subscribed', { ok: true, ts: Date.now() });
+      const token =
+        String(payload?.token || '').trim() || extractBookiePanelTokenFromSocket(socket);
+      if (!token) {
+        socket.emit('admin:subscribed', { ok: false, code: 'AUTH_REQUIRED' });
+        return;
+      }
+      try {
+        const decoded = verifyAdminToken(token);
+        const admin = decoded?.id
+          ? await Admin.findById(decoded.id).select('_id role status').lean()
+          : null;
+        if (!admin || admin.status !== 'active' || !['super_admin', 'specific_admin'].includes(admin.role)) {
+          socket.emit('admin:subscribed', { ok: false, code: 'FORBIDDEN' });
+          return;
+        }
+        socket.data.adminId = String(admin._id);
+        socket.join(ADMIN_ROOM);
+        noteSocketEmit('admin:subscribed');
+        socket.emit('admin:subscribed', { ok: true, ts: Date.now() });
+      } catch {
+        socket.emit('admin:subscribed', { ok: false, code: 'AUTH_REQUIRED' });
+      }
     });
 
     socket.on('bookie:subscribe', async (payload = {}) => {

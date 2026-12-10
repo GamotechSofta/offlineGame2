@@ -382,7 +382,7 @@ const PlaceBetForPlayer = () => {
                                                 <input
                                                     type="text"
                                                     value={bet.betNumber}
-                                                    onChange={(e) => updateBet(idx, 'betNumber', e.target.value.replace(/[^0-9\-]/g, ''))}
+                                                    onChange={(e) => updateBet(idx, 'betNumber', e.target.value.replace(/[^0-9-]/g, ''))}
                                                     placeholder={gameMeta.placeholder}
                                                     className={`w-full px-3 py-2.5 bg-gray-100 border rounded-lg text-gray-800 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-[#1B3150]/50 font-mono ${
                                                         bet.betNumber && !validateBetNumber(bet.betNumber)

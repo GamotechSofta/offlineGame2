@@ -28,8 +28,9 @@ let slotBoundaryTimeoutId = null;
 /** Avoid re-emitting the same completed slot every minute. */
 const emittedQuizResultSlots = new Set();
 async function ensureAllPicksForSlot(slotStartIso, gameMode = '2d') {
+  const quizCount = String(gameMode || '').toLowerCase() === '3d' ? 3 : 30;
   const settled = await Promise.allSettled(
-    Array.from({ length: 30 }, (_, i) => getOrCreatePick(i + 1, slotStartIso, gameMode)),
+    Array.from({ length: quizCount }, (_, i) => getOrCreatePick(i + 1, slotStartIso, gameMode)),
   );
   let ok = 0;
   for (const r of settled) {

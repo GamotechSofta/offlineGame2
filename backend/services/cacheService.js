@@ -86,10 +86,18 @@ export async function cacheSet(key, value, ttlSeconds = DEFAULT_TTL_SECONDS) {
 export async function cacheDelByPrefix(prefix) {
   const redis = await getRedisClient();
   if (redis) {
-    const keys = await redis.keys(`${prefix}*`);
-    if (keys.length) {
-      await redis.del(keys);
-      cacheMetrics.deletes += keys.length;
+    const batch = [];
+    for await (const key of redis.scanIterator({ MATCH: `${prefix}*`, COUNT: 100 })) {
+      batch.push(key);
+      if (batch.length >= 100) {
+        await redis.del(batch);
+        cacheMetrics.deletes += batch.length;
+        batch.length = 0;
+      }
+    }
+    if (batch.length) {
+      await redis.del(batch);
+      cacheMetrics.deletes += batch.length;
     }
     return;
   }

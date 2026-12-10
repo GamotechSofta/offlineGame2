@@ -7,7 +7,9 @@ import { getTodayIST } from '../utils/istDate';
  */
 export function useRefreshOnMarketReset(refetch, intervalMs = 60000) {
   const refetchRef = useRef(refetch);
-  refetchRef.current = refetch;
+  useEffect(() => {
+    refetchRef.current = refetch;
+  }, [refetch]);
   const lastDateKeyRef = useRef(null);
 
   useEffect(() => {

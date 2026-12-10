@@ -573,7 +573,7 @@ const LotteryDashboard = () => {
     if (!slotOpenForBuy) {
       lines.push('BUY works only during the current 15-minute draw slot (not after slot closes).');
       const sec = Math.max(0, Number(serverSlot.secondsUntilSlotEnd) || 0);
-      if (sec > 0) lines.push(`Time left in this slot: ${formatCountdown(sec)}`);
+      if (sec > 0) lines.push(`Time left in this slot: ${formatTimer(sec)}`);
     }
     if (exceedsMaxNumbersPerQuiz) {
       lines.push(`Max ${MAX_QUIZ_NUMBERS_PER_SLOT} unique numbers (00-99) per quiz - reduce selection or RESET.`);
@@ -1096,7 +1096,6 @@ const LotteryDashboard = () => {
 
       let latestBalance = null;
       for (const slotStartIso of targetSlots) {
-        // eslint-disable-next-line no-await-in-loop
         const j = await postQuizBetsBatch(rounds, '2d', { slotStartIso });
         const bal = Number(j?.data?.balance);
         if (Number.isFinite(bal)) latestBalance = bal;

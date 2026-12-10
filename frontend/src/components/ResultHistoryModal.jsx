@@ -273,7 +273,7 @@ const cellLabel = (quizId, result) => {
  * @param {{ open: boolean, onClose: () => void, defaultIstDay?: string }} props
  */
 const ResultHistoryModal = ({ open, onClose, defaultIstDay }) => {
-  const maxDay = useMemo(() => istTodayKey(), [open]);
+  const maxDay = istTodayKey();
   const [dateFilter, setDateFilter] = useState('');
   const [slots, setSlots] = useState([]);
   const [fetchedDate, setFetchedDate] = useState('');

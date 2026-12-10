@@ -12,14 +12,14 @@ const timeRanges = [
   { key: 'today', label: 'Today' },
   { key: 'week', label: '7 Days' },
   { key: 'month', label: '30 Days' },
-  { key: 'all', label: 'All' },
+  { key: 'all', label: 'All Time' },
 ];
 
-const medalBg = (rank) => {
-  if (rank === 1) return 'from-[#d4af37] via-[#cca84d] to-[#b8941f]';
-  if (rank === 2) return 'from-[#cbd5e1] via-[#94a3b8] to-[#64748b]';
-  if (rank === 3) return 'from-[#f59e0b] via-[#d97706] to-[#92400e]';
-  return 'from-[#2a2d32] via-[#1f2227] to-[#15171b]';
+const rankPillTone = (rank) => {
+  if (rank === 1) return 'bg-amber-500 text-slate-950 border-amber-400';
+  if (rank === 2) return 'bg-slate-300 text-slate-950 border-slate-200';
+  if (rank === 3) return 'bg-amber-700 text-white border-amber-600';
+  return 'bg-[#0b0e14] text-slate-300 border-white/15';
 };
 
 const TopWinners = () => {
@@ -28,8 +28,6 @@ const TopWinners = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [rows, setRows] = useState([]);
-
-  const title = 'Top Winners';
 
   const fetchWinners = async (range) => {
     setLoading(true);
@@ -52,104 +50,101 @@ const TopWinners = () => {
 
   useEffect(() => {
     fetchWinners(timeRange);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [timeRange]);
 
   const normalized = useMemo(() => {
-    return (rows || []).map((r, idx) => {
-      const username = r?.userId?.username || r?.user?.username || 'User';
-      const totalWinnings = Number(r?.totalWinnings ?? 0) || 0;
-      const totalWins = Number(r?.totalWins ?? 0) || 0;
-      const winRate = r?.winRate != null ? String(r.winRate) : '';
-      return {
-        rank: idx + 1,
-        username,
-        totalWinnings,
-        totalWins,
-        winRate,
-      };
-    });
+    return (rows || []).map((r, idx) => ({
+      rank: idx + 1,
+      username: r?.userId?.username || r?.user?.username || 'Player',
+      totalWinnings: Number(r?.totalWinnings ?? 0) || 0,
+      totalWins: Number(r?.totalWins ?? 0) || 0,
+      winRate: r?.winRate != null ? String(r.winRate) : '',
+    }));
   }, [rows]);
 
   return (
-    <div className="min-h-screen bg-white text-gray-800 px-3 sm:px-6 md:px-8 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
-      <div className="w-full max-w-2xl mx-auto">
-        <div className="flex items-center gap-3 pt-4 pb-3">
-          <button
-            type="button"
-            onClick={() => navigate(-1)}
-            className="min-w-[44px] min-h-[44px] rounded-full bg-gray-50 border border-gray-200 flex items-center justify-center text-gray-800 hover:bg-gray-100 active:scale-95 transition touch-manipulation"
-            aria-label="Back"
-          >
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
-            </svg>
-          </button>
-          <h1 className="text-xl sm:text-2xl font-bold">{title}</h1>
+    <div className="min-h-screen bg-[#0d1017] text-white px-3 sm:px-5 pt-2.5 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))]">
+      <div className="w-full max-w-4xl mx-auto space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="!min-h-0 w-9 h-9 rounded-full bg-[#121722] border border-white/15 flex items-center justify-center text-white hover:border-amber-400/50 active:scale-95 transition"
+              aria-label="Back"
+            >
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h1 className="text-base sm:text-xl font-extrabold text-white">Top Winners</h1>
+          </div>
+
+          <div className="inline-flex items-center rounded-xl border border-white/10 bg-[#121722] p-0.5">
+            {timeRanges.map((t) => {
+              const active = t.key === timeRange;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => setTimeRange(t.key)}
+                  className={`!min-h-0 rounded-lg px-2.5 py-1 text-[11px] font-bold transition-colors ${
+                    active ? 'bg-amber-500 text-slate-950' : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-          {timeRanges.map((t) => {
-            const active = t.key === timeRange;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                onClick={() => setTimeRange(t.key)}
-                className={`h-9 px-4 rounded-full border text-sm font-semibold transition-colors ${
-                  active
-                    ? 'bg-[#1B3150] text-white border-[#1B3150]'
-                    : 'bg-white text-gray-700 border-gray-200 hover:border-gray-300 hover:bg-gray-50'
-                }`}
-              >
-                {t.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {error ? (
-          <div className="p-4 bg-red-50 border border-red-300 rounded-xl text-red-600 text-sm">
+        {error && (
+          <div className="px-3 py-2 bg-rose-500/10 border border-rose-500/30 rounded-xl text-rose-300 text-xs">
             {error}
           </div>
-        ) : null}
+        )}
 
         {loading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-[76px] rounded-2xl bg-gray-50 border border-gray-200 animate-pulse" />
-            ))}
+          <div className="rounded-xl border border-white/10 bg-[#121722] py-8 text-center text-xs text-slate-400">
+            Loading leaderboard...
           </div>
         ) : normalized.length === 0 ? (
-          <div className="bg-gray-50 border border-gray-200 rounded-2xl p-6 text-center text-gray-600 text-sm">
-            No winners found.
+          <div className="rounded-xl border border-white/10 bg-[#121722] py-10 text-center text-xs text-slate-400">
+            No winners found for this period.
           </div>
         ) : (
-          <div className="space-y-3">
-            {normalized.map((r) => (
-              <div
-                key={`${r.rank}-${r.username}`}
-                className="bg-white border border-gray-200 rounded-2xl p-4 shadow-md hover:shadow-lg transition-shadow flex items-center gap-3"
-              >
-                <div
-                  className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${medalBg(r.rank)} text-black flex items-center justify-center font-extrabold shadow-[0_10px_20px_rgba(0,0,0,0.35)] shrink-0`}
-                  aria-label={`Rank ${r.rank}`}
-                >
-                  {r.rank}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="text-gray-800 font-bold truncate">{r.username}</div>
-                    <div className="text-[#1B3150] font-extrabold shrink-0">₹ {INR(r.totalWinnings)}</div>
-                  </div>
-                  <div className="mt-1 flex items-center gap-3 text-xs text-gray-600">
-                    <span className="shrink-0">Wins: {INR(r.totalWins)}</span>
-                    {r.winRate ? <span className="shrink-0">Win rate: {r.winRate}%</span> : null}
-                  </div>
-                </div>
-              </div>
-            ))}
+          <div className="overflow-x-auto rounded-xl border border-white/10 bg-[#121722]">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="border-b border-white/[0.08] bg-[#0b0e14] text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  <th className="py-2.5 pl-3.5 pr-2 w-14">Rank</th>
+                  <th className="py-2.5 px-2.5">Player</th>
+                  <th className="py-2.5 px-2.5 text-right">Wins</th>
+                  <th className="py-2.5 px-2.5 text-right hidden sm:table-cell">Win Rate</th>
+                  <th className="py-2.5 pl-2.5 pr-3.5 text-right">Total Won</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06] text-xs sm:text-sm">
+                {normalized.map((r) => (
+                  <tr key={`${r.rank}-${r.username}`} className="hover:bg-white/[0.03] transition-colors">
+                    <td className="py-2.5 pl-3.5 pr-2">
+                      <span className={`inline-flex h-6 w-6 items-center justify-center rounded-md border text-[11px] font-extrabold tabular-nums ${rankPillTone(r.rank)}`}>
+                        {r.rank}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-2.5 font-bold text-white truncate max-w-[180px]">{r.username}</td>
+                    <td className="py-2.5 px-2.5 text-right text-slate-300 tabular-nums">{INR(r.totalWins)}</td>
+                    <td className="py-2.5 px-2.5 text-right text-slate-300 tabular-nums hidden sm:table-cell">
+                      {r.winRate ? `${r.winRate}%` : '—'}
+                    </td>
+                    <td className="py-2.5 pl-2.5 pr-3.5 text-right font-extrabold text-amber-400 tabular-nums">
+                      ₹{INR(r.totalWinnings)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         )}
       </div>
@@ -158,4 +153,3 @@ const TopWinners = () => {
 };
 
 export default TopWinners;
-

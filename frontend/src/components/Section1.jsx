@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { API_BASE_URL } from '../config/api';
 import { isPastClosingTime, isMarketOpenOnISTDay } from '../utils/marketTiming';
 import { useRefreshOnMarketReset } from '../hooks/useRefreshOnMarketReset';
+import { useSectionAutoRefresh } from '../hooks/useSectionAutoRefresh';
 
 const getStatusBadge = (status, weeklyOff) => {
   if (status === 'closed' && weeklyOff) {
@@ -52,44 +53,44 @@ const MarketCard = ({ market, onOpen }) => {
           : 'cursor-not-allowed'
       }`}
     >
-      <div className="px-3 pt-2.5 pb-2.5 text-center">
-        <h3 className="truncate text-xs sm:text-[13px] font-extrabold uppercase tracking-wide text-white">
+      <div className="px-2 pt-2 pb-2 sm:px-3 sm:pt-2.5 sm:pb-2.5 text-center">
+        <h3 className="truncate text-[11px] sm:text-[13px] font-extrabold uppercase tracking-wide text-white">
           {market.gameName}
         </h3>
 
-        <div className="mt-1 tabular-nums text-xs sm:text-sm font-extrabold tracking-[0.16em] text-[#e5484d]">
+        <div className="mt-0.5 sm:mt-1 tabular-nums text-[11px] sm:text-sm font-extrabold tracking-[0.14em] sm:tracking-[0.16em] text-[#e5484d]">
           {market.result}
         </div>
 
-        <div className="mt-2 flex items-center justify-between gap-1.5 rounded-xl bg-[#363d49] px-3 py-1.5 text-[11px] sm:text-xs">
-          <div className="text-center leading-tight">
-            <div className="tabular-nums font-bold text-white">
+        <div className="mt-1.5 sm:mt-2 flex items-center justify-between gap-1 sm:gap-1.5 rounded-xl bg-[#363d49] px-1.5 py-1 sm:px-3 sm:py-1.5 text-[9.5px] sm:text-xs">
+          <div className="min-w-0 text-center leading-tight">
+            <div className="whitespace-nowrap tabular-nums font-bold text-white">
               {market.startingTimeFormatted || '-'}
             </div>
-            <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-300">
+            <div className="mt-0.5 text-[8px] sm:text-[9px] font-semibold uppercase tracking-wider text-slate-300">
               OPEN
             </div>
           </div>
 
-          <div className="flex shrink-0 items-center justify-center text-slate-300">
-            <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
+          <div className="hidden min-[360px]:flex shrink-0 items-center justify-center text-slate-300">
+            <svg className="h-3 w-3 sm:h-3.5 sm:w-3.5" fill="none" stroke="currentColor" strokeWidth={1.8} viewBox="0 0 24 24">
               <circle cx="12" cy="13" r="8" />
               <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4l2.5 1.5M9.5 3h5M12 3v2" />
             </svg>
           </div>
 
-          <div className="text-center leading-tight">
-            <div className="tabular-nums font-bold text-white">
+          <div className="min-w-0 text-center leading-tight">
+            <div className="whitespace-nowrap tabular-nums font-bold text-white">
               {market.closingTimeFormatted || '-'}
             </div>
-            <div className="mt-0.5 text-[9px] font-semibold uppercase tracking-wider text-slate-300">
+            <div className="mt-0.5 text-[8px] sm:text-[9px] font-semibold uppercase tracking-wider text-slate-300">
               CLOSE
             </div>
           </div>
         </div>
       </div>
 
-      <div className={`px-2.5 py-1.5 text-center text-[10px] font-extrabold uppercase tracking-wider ${badge.cls}`}>
+      <div className={`truncate px-1.5 sm:px-2.5 py-1.5 text-center text-[8.5px] sm:text-[10px] font-extrabold uppercase tracking-normal sm:tracking-wider ${badge.cls}`}>
         {badge.text}
       </div>
     </article>
@@ -138,9 +139,9 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
     return { status: 'open', timer: null, weeklyOff: false };
   };
 
-  const fetchMarkets = async () => {
+  const fetchMarkets = useCallback(async (background = false) => {
     try {
-      setLoading(true);
+      if (!background) setLoading(true);
       const response = await fetch(`${API_BASE_URL}/markets/get-markets`);
       const data = await response.json();
 
@@ -173,19 +174,24 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
         setMarkets(transformedMarkets);
       }
     } catch (error) {
-      console.error('Error fetching markets:', error);
+      if (!background) console.error('Error fetching markets:', error);
     } finally {
-      setLoading(false);
+      if (!background) setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchMarkets();
-    const dataInterval = setInterval(fetchMarkets, 30000);
-    return () => clearInterval(dataInterval);
   }, []);
 
-  useRefreshOnMarketReset(fetchMarkets);
+  useEffect(() => {
+    void fetchMarkets(false);
+  }, [fetchMarkets]);
+
+  useSectionAutoRefresh({
+    enabled: true,
+    intervalMs: 45000,
+    immediate: false,
+    onRefresh: () => void fetchMarkets(true),
+  });
+
+  useRefreshOnMarketReset(() => void fetchMarkets(true));
 
   const openMarket = (market) => {
     navigate('/bidoptions', { state: { market } });
@@ -232,7 +238,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
       {/* Search + Filter Bar */}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         {!hideSearchInput && (
-          <div className="relative flex-1 max-w-md">
+          <div className="relative w-full flex-1 lg:max-w-md">
             <svg
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"
               fill="none"
@@ -254,7 +260,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto scrollbar-hidden pb-0.5 sm:flex-wrap sm:pb-0">
           {filterButtons.map((btn) => {
             const active = filter === btn.id;
             return (
@@ -262,7 +268,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
                 key={btn.id}
                 type="button"
                 onClick={() => setFilter(btn.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-all duration-200 active:scale-95 ${
+                className={`!min-h-0 shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 rounded-full px-3 sm:px-3.5 py-1.5 sm:py-1 text-xs font-semibold transition-all duration-200 active:scale-95 ${
                   active
                     ? 'bg-amber-400 text-slate-950'
                     : 'border border-white/10 bg-[#0e1525] text-slate-300 hover:border-amber-400/40'
@@ -291,12 +297,12 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
             <button
               type="button"
               onClick={() => setShowAllPopular((v) => !v)}
-              className="text-xs font-semibold text-amber-400 hover:text-amber-300"
+              className="!min-h-0 py-1 text-xs font-semibold text-amber-400 hover:text-amber-300"
             >
               {showAllPopular ? 'Show less' : 'View All →'}
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {popularMarkets.map((market) => (
               <MarketCard
                 key={`pop-${market.id}`}
@@ -326,14 +332,14 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
           <button
             type="button"
             onClick={() => setShowAllMarkets((v) => !v)}
-            className="text-xs font-semibold text-amber-400 hover:text-amber-300"
+            className="!min-h-0 py-1 text-xs font-semibold text-amber-400 hover:text-amber-300"
           >
             {showAllMarkets ? `${filteredMarkets.length} Markets` : 'View All →'}
           </button>
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {[...Array(5)].map((_, idx) => (
               <div
                 key={`mkt-skeleton-${idx}`}
@@ -346,7 +352,7 @@ const Section1 = ({ searchQuery = '', onSearchChange, hideSearchInput = false })
             No markets match your filter.
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2.5 sm:gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {visibleAllMarkets.map((market) => (
               <MarketCard
                 key={market.id}

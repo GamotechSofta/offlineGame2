@@ -1507,6 +1507,9 @@ export const getLottery2DCurrentSlot = async (req, res) => {
 
 export const getLottery2DCurrentSlotHints = async (req, res) => {
   try {
+    if (req.admin?.role !== 'super_admin') {
+      return res.status(403).json({ success: false, message: 'Super admin access required.' });
+    }
     const verification = await verifySecretDeclarePassword(req);
     if (!verification.success) {
       return res.status(verification.error.status).json(verification.error.body);

@@ -26,7 +26,6 @@ export function traceRender(name) {
   if (!store) return;
   store.renders[name] = (store.renders[name] || 0) + 1;
   if (store.renders[name] === WARN_RERENDER_THRESHOLD) {
-    // eslint-disable-next-line no-console
     console.warn('[trace][render-storm]', { component: name, count: store.renders[name] });
   }
 }

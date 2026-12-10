@@ -82,7 +82,7 @@ export const addBankDetail = async (req, res) => {
             performedByType: 'user',
             targetType: 'bank_detail',
             targetId: bankDetail._id.toString(),
-            details: `Bank detail added: ${bankName || 'UPI'} - ${accountNumber || upiId}`,
+            details: `Bank detail added: ${bankName || 'UPI'} - ${accountNumber || trimmedUpiId}`,
             ip: getClientIp(req),
         });
 
@@ -174,12 +174,13 @@ export const deleteBankDetail = async (req, res) => {
         }
 
         // Soft delete
+        const wasDefault = Boolean(bankDetail.isDefault);
         bankDetail.isActive = false;
         bankDetail.isDefault = false;
         await bankDetail.save();
 
         // If this was the default, set another one as default
-        if (bankDetail.isDefault) {
+        if (wasDefault) {
             const anotherAccount = await BankDetail.findOne({ userId, isActive: true });
             if (anotherAccount) {
                 anotherAccount.isDefault = true;

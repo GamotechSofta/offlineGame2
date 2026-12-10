@@ -219,8 +219,8 @@ const DoublePanaBulkBid = ({ market, title }) => {
 
     const submitBtnClass = (enabled) =>
         enabled
-            ? 'w-full bg-[#1B3150] text-white font-bold py-3.5 min-h-[52px] rounded-lg shadow-lg transition-all active:scale-[0.98]'
-            : 'w-full bg-gray-400 text-white font-bold py-3.5 min-h-[52px] rounded-lg shadow-lg opacity-50 cursor-not-allowed';
+            ? 'w-full bg-amber-500 text-slate-950 font-bold py-3.5 min-h-[52px] rounded-lg shadow-lg transition-all active:scale-[0.98]'
+            : 'w-full bg-[#121722]/10 text-slate-400 font-bold py-3.5 min-h-[52px] rounded-lg shadow-lg opacity-50 cursor-not-allowed';
 
     const applyQuickToPanaCell = (groupKey, num) => {
         const sel = groupQuickSelected[groupKey];
@@ -253,8 +253,8 @@ const DoublePanaBulkBid = ({ market, title }) => {
                     disabled={!canSubmit}
                     className={`hidden md:inline-flex items-center justify-center font-bold min-h-[44px] min-w-[220px] px-6 rounded-full shadow-lg transition-all whitespace-nowrap ${
                         canSubmit
-                            ? 'bg-[#1B3150] text-white hover:bg-[#152842] active:scale-[0.98]'
-                            : 'bg-gray-400 text-white opacity-50 cursor-not-allowed'
+                            ? 'bg-amber-500 text-slate-950 hover:bg-amber-400 active:scale-[0.98]'
+                            : 'bg-[#121722]/10 text-slate-400 opacity-50 cursor-not-allowed'
                     }`}
                 >
                     Submit Bet
@@ -263,23 +263,23 @@ const DoublePanaBulkBid = ({ market, title }) => {
             walletBalance={walletBefore}
             extraHeader={null}
             hideFooter
-            contentPaddingClass="pb-28 md:pb-8"
+            contentPaddingClass="pb-[calc(11.5rem+env(safe-area-inset-bottom,0px))] md:pb-8"
         >
             <div className="px-3 sm:px-6 py-3">
                 {warning && (
-                    <div className="mb-3 bg-red-50 border-2 border-red-300 text-red-600 rounded-xl px-4 py-3 text-sm">
+                    <div className="mb-3 bg-rose-500/15 border-2 border-rose-500/30 text-rose-400 rounded-xl px-4 py-3 text-sm">
                         {warning}
                     </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-1.5 md:gap-2 px-1 mb-3">
-                    <div className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 md:px-3 md:py-2 text-center">
-                        <div className="text-[11px] text-gray-600 font-medium">Count</div>
-                        <div className="text-base font-bold text-[#1B3150] leading-tight">{specialCount}</div>
+                    <div className="rounded-xl border border-white/15 bg-[#121722] px-2 py-1.5 md:px-3 md:py-2 text-center">
+                        <div className="text-[11px] text-slate-400 font-medium">Count</div>
+                        <div className="text-base font-bold text-amber-400 leading-tight">{specialCount}</div>
                     </div>
-                    <div className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 md:px-3 md:py-2 text-center">
-                        <div className="text-[11px] text-gray-600 font-medium">Bet Amount</div>
-                        <div className="text-base font-bold text-[#1B3150] leading-tight">{selectedTotalPoints}</div>
+                    <div className="rounded-xl border border-white/15 bg-[#121722] px-2 py-1.5 md:px-3 md:py-2 text-center">
+                        <div className="text-[11px] text-slate-400 font-medium">Bet Amount</div>
+                        <div className="text-base font-bold text-amber-400 leading-tight">{selectedTotalPoints}</div>
                     </div>
                 </div>
 
@@ -317,7 +317,7 @@ const DoublePanaBulkBid = ({ market, title }) => {
                             <div key={groupKey} className="space-y-3 pb-1">
                                 {/* Group header: same "box + input" style */}
                                 <div className="flex items-center gap-2">
-                                    <div className="w-10 h-9 bg-[#1B3150] border-2 border-gray-300 text-white flex items-center justify-center rounded-l-md font-bold text-xs shrink-0">
+                                    <div className="w-10 h-9 bg-amber-500 border-2 border-white/15 text-slate-950 flex items-center justify-center rounded-l-md font-bold text-xs shrink-0">
                                         {groupKey}
                                     </div>
                                     <input
@@ -343,7 +343,7 @@ const DoublePanaBulkBid = ({ market, title }) => {
                                         }}
                                         placeholder="All pts"
                                         title="Type points, then tap here, Apply, or Enter to fill this whole column; you can still edit each Pts box."
-                                        className="no-spinner w-[86px] sm:w-[96px] md:w-[72px] lg:w-[80px] h-9 bg-white border-2 border-gray-300 text-gray-800 placeholder-gray-400 rounded focus:outline-none focus:border-[#1B3150] px-2 text-xs md:text-[11px] font-semibold text-center"
+                                        className="no-spinner w-[86px] sm:w-[96px] md:w-[72px] lg:w-[80px] h-9 bg-[#121722] border-2 border-white/15 text-white placeholder-slate-500 rounded focus:outline-none focus:border-amber-400 px-2 text-xs md:text-[11px] font-semibold text-center"
                                     />
                                     <button
                                         type="button"
@@ -351,8 +351,8 @@ const DoublePanaBulkBid = ({ market, title }) => {
                                         disabled={!groupBulk[groupKey]}
                                         className={`h-9 px-3 rounded-md font-bold text-xs border-2 transition-colors ${
                                             groupBulk[groupKey]
-                                                ? 'bg-white border-gray-400 text-[#1B3150] hover:border-gray-500 hover:bg-gray-100'
-                                                : 'bg-gray-100 border-gray-300 text-gray-400 cursor-not-allowed'
+                                                ? 'bg-[#121722] border-white/25 text-amber-400 hover:border-white/30 hover:bg-[#161d2b]'
+                                                : 'bg-[#161d2b] border-white/15 text-slate-500 cursor-not-allowed'
                                         }`}
                                         title="Apply points to all numbers in this group"
                                     >
@@ -361,14 +361,14 @@ const DoublePanaBulkBid = ({ market, title }) => {
                                     <button
                                         type="button"
                                         onClick={clearGroup}
-                                        className="h-9 px-3 rounded-md font-bold text-xs border-2 border-gray-300 text-gray-600 bg-white hover:bg-gray-100 transition-colors"
+                                        className="h-9 px-3 rounded-md font-bold text-xs border-2 border-white/15 text-slate-400 bg-[#121722] hover:bg-[#161d2b] transition-colors"
                                         title="Clear this group"
                                     >
                                         Clear
                                     </button>
                                 </div>
                                 <div className="flex items-center gap-2 w-full">
-                                    <span className="text-[11px] font-semibold text-gray-700 shrink-0 leading-tight flex flex-col">
+                                    <span className="text-[11px] font-semibold text-slate-200 shrink-0 leading-tight flex flex-col">
                                         <span>Quick</span>
                                         <span>Points :</span>
                                     </span>
@@ -384,10 +384,10 @@ const DoublePanaBulkBid = ({ market, title }) => {
                                                         p[groupKey] === String(pts) ? null : String(pts),
                                                 }))
                                             }
-                                            className={`h-7 rounded-md font-semibold text-[11px] border border-gray-300 transition-colors active:scale-95 ${
+                                            className={`h-7 rounded-md font-semibold text-[11px] border border-white/15 transition-colors active:scale-95 ${
                                                 groupQuickSelected[groupKey] === String(pts)
-                                                    ? 'bg-[#1B3150] text-white border-[#1B3150]'
-                                                    : 'text-[#1B3150] bg-white hover:bg-gray-100'
+                                                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                                    : 'text-amber-400 bg-[#121722] hover:bg-[#161d2b]'
                                             }`}
                                         >
                                             {pts}
@@ -407,13 +407,13 @@ const DoublePanaBulkBid = ({ market, title }) => {
                                                 className={`flex items-center gap-1.5 rounded-lg p-0.5 transition-all duration-200 ${
                                                     groupQuickSelected[groupKey] ? 'cursor-pointer' : ''
                                                 } ${
-                                                    hasBet ? 'shadow-md bg-sky-50/80' : 'focus-within:bg-sky-50/40'
+                                                    hasBet ? 'bg-amber-500/15 ring-1 ring-amber-400/50' : ''
                                                 }`}
                                                 onClick={() => applyQuickToPanaCell(groupKey, num)}
                                             >
                                                 <div
-                                                    className={`w-10 h-9 border-0 text-white flex items-center justify-center rounded-l-md font-bold text-xs shrink-0 select-none active:opacity-90 transition-colors ${
-                                                        hasBet ? 'bg-[#0f4d8a] shadow-inner' : 'bg-[#1B3150]'
+                                                    className={`w-10 h-9 border-0 flex items-center justify-center rounded-l-md font-bold text-xs shrink-0 select-none active:opacity-90 transition-colors ${
+                                                        hasBet ? 'bg-amber-500 text-slate-950' : 'bg-[#1a2234] text-amber-300 border border-white/10'
                                                     }`}
                                                 >
                                                     {num}
@@ -433,8 +433,8 @@ const DoublePanaBulkBid = ({ market, title }) => {
                                                             [num]: sanitizePoints(e.target.value),
                                                         }))
                                                     }
-                                                    className={`no-spinner w-full md:w-[64px] lg:w-[72px] h-9 border-0 text-gray-800 placeholder-gray-400 rounded-r-md focus:outline-none focus:ring-0 px-2 text-xs md:text-[11px] font-semibold text-center transition-colors ${
-                                                        hasBet ? 'bg-white shadow-inner' : 'bg-white'
+                                                    className={`no-spinner w-full md:w-[64px] lg:w-[72px] h-9 border-0 text-white placeholder-slate-500 rounded-r-md focus:outline-none focus:ring-0 px-2 text-xs md:text-[11px] font-semibold text-center transition-colors ${
+                                                        hasBet ? 'bg-[#121722] shadow-inner' : 'bg-[#121722]'
                                                     }`}
                                                 />
                                             </div>

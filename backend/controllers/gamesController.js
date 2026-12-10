@@ -164,7 +164,7 @@ export const deleteGame = async (req, res) => {
 export const launchGame = async (req, res) => {
     try {
         const gameCode = String(req.params.gameCode || req.body?.gameCode || '').trim().toUpperCase();
-        const externalPlayerId = String(req.body?.externalPlayerId || req.body?.playerId || req.userId || '').trim();
+        const externalPlayerId = String(req.userId || '').trim();
 
         if (!gameCode) {
             return res.status(400).json({ success: false, message: 'gameCode is required' });

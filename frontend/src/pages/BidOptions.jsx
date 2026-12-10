@@ -26,7 +26,7 @@ const BidOptions = () => {
     if (isStarline && market?.status === 'closed') {
       navigate('/startline-dashboard', { replace: true });
     }
-  }, [market, navigate]);
+  }, [market, isStarline, navigate]);
 
   const options = [
     {
@@ -318,12 +318,12 @@ const BidOptions = () => {
   });
 
   return (
-    <div className="min-h-screen bg-gray-200 flex flex-col items-center">
+    <div className="min-h-screen bg-[#0d1017] text-white flex flex-col items-center">
       {/* Header */}
-      <div className="w-full flex items-center px-3 sm:px-4 pt-2 sm:pt-3 pb-2 sm:pb-3 bg-gray-200 border-b-2 border-gray-300 relative shadow-sm">
+      <div className="w-full flex items-center px-3 sm:px-4 pt-2 sm:pt-3 pb-2 sm:pb-3 bg-[#121722] border-b border-white/10 relative shadow-sm">
         <button
           onClick={() => navigate(isStarline ? '/startline-dashboard' : '/')}
-          className="absolute left-3 sm:left-4 flex items-center justify-center min-w-[36px] min-h-[36px] -ml-1 text-gray-600 hover:text-[#1B3150] active:scale-95 touch-manipulation"
+          className="!min-h-0 absolute left-3 sm:left-4 flex items-center justify-center min-w-[36px] min-h-[36px] -ml-1 text-slate-300 hover:text-amber-300 active:scale-95 touch-manipulation"
           aria-label="Back"
         >
           <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -332,11 +332,11 @@ const BidOptions = () => {
         </button>
         <div className="w-full text-center pr-12 pl-12 min-w-0">
           {/* Dynamic market name from selected market */}
-          <h1 className="text-gray-800 font-bold text-sm sm:text-base tracking-wider uppercase inline-block border-b-2 border-[#1B3150] pb-0.5 px-2 py-0.5 truncate max-w-full">
+          <h1 className="text-white font-bold text-sm sm:text-base tracking-wider uppercase inline-block border-b-2 border-amber-400 pb-0.5 px-2 py-0.5 truncate max-w-full">
             {market?.gameName || 'SELECT MARKET'}
           </h1>
           {isStarline ? (
-            <div className="mt-2 text-xs font-extrabold tracking-[0.22em] text-[#1B3150] uppercase">
+            <div className="mt-2 text-xs font-extrabold tracking-[0.22em] text-amber-400 uppercase">
               STARLINE MARKET
             </div>
           ) : null}
@@ -344,7 +344,7 @@ const BidOptions = () => {
       </div>
 
       {/* Grid Content */}
-      <div className="w-full max-w-md lg:max-w-none px-3 sm:px-4 pt-3 sm:pt-4 pb-[calc(5rem+env(safe-area-inset-bottom,0px))] md:pb-6 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
+      <div className="w-full max-w-md lg:max-w-none px-3 sm:px-4 pt-3 sm:pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-8 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
         {orderedVisibleOptions.map((option) => (
           <div
             key={option.id}
@@ -355,15 +355,15 @@ const BidOptions = () => {
                 gameMode: option.title.toLowerCase().includes('bulk') ? 'bulk' : 'easy'
               }
             })}
-            className="relative rounded-2xl bg-gray-100 border-2 border-gray-200 p-3.5 sm:p-4 flex flex-col items-center justify-center gap-2 sm:gap-2.5 hover:border-gray-400 hover:bg-gray-200 active:scale-[0.98] transition-all cursor-pointer shadow-md hover:shadow-lg group touch-manipulation min-h-[104px] sm:min-h-[120px] md:min-h-[132px]"
+            className="relative rounded-2xl bg-[#121722] border border-white/10 p-3.5 sm:p-4 flex flex-col items-center justify-center gap-2 sm:gap-2.5 hover:border-amber-400/50 hover:bg-[#171d2b] active:scale-[0.98] transition-all cursor-pointer shadow-lg group touch-manipulation min-h-[104px] sm:min-h-[120px] md:min-h-[132px]"
           >
-            {/* Icon Container with subtle glow effect */}
+            {/* Icon Container */}
             <div className="flex items-center justify-center w-[72px] h-[72px] sm:w-[84px] sm:h-[84px] md:w-[96px] md:h-[96px] group-hover:scale-[1.03] transition-transform duration-300">
               {option.icon}
             </div>
 
             {/* Title */}
-            <span className="text-gray-800 text-[10px] sm:text-[11px] md:text-sm font-semibold tracking-[0.14em] sm:tracking-[0.18em] uppercase text-center line-clamp-2 leading-tight">
+            <span className="text-slate-100 text-[10px] sm:text-[11px] md:text-sm font-semibold tracking-[0.14em] sm:tracking-[0.18em] uppercase text-center line-clamp-2 leading-tight">
               {option.title}
             </span>
           </div>

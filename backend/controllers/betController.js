@@ -656,11 +656,17 @@ export const getMyBetHistory = async (req, res) => {
             query.createdAt = {};
             if (startDate) {
                 const start = new Date(startDate);
+                if (Number.isNaN(start.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid startDate' });
+                }
                 start.setHours(0, 0, 0, 0);
                 query.createdAt.$gte = start;
             }
             if (endDate) {
                 const end = new Date(endDate);
+                if (Number.isNaN(end.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid endDate' });
+                }
                 end.setHours(23, 59, 59, 999);
                 query.createdAt.$lte = end;
             }
@@ -684,7 +690,10 @@ export const getBetHistory = async (req, res) => {
             query.userId = { $in: bookieUserIds };
             if (userId) {
                 const ids = bookieUserIds.map((id) => id.toString());
-                if (ids.includes(userId)) query.userId = userId;
+                if (!ids.includes(userId)) {
+                    return res.status(403).json({ success: false, message: 'Access denied for this player' });
+                }
+                query.userId = userId;
             }
         } else if (userId) {
             query.userId = userId;
@@ -704,11 +713,17 @@ export const getBetHistory = async (req, res) => {
             query.createdAt = {};
             if (startDate) {
                 const start = new Date(startDate);
+                if (Number.isNaN(start.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid startDate' });
+                }
                 start.setHours(0, 0, 0, 0);
                 query.createdAt.$gte = start;
             }
             if (endDate) {
                 const end = new Date(endDate);
+                if (Number.isNaN(end.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid endDate' });
+                }
                 end.setHours(23, 59, 59, 999);
                 query.createdAt.$lte = end;
             }
@@ -758,11 +773,17 @@ export const getBetsByUser = async (req, res) => {
             query.createdAt = {};
             if (startDate) {
                 const start = new Date(startDate);
+                if (Number.isNaN(start.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid startDate' });
+                }
                 start.setHours(0, 0, 0, 0);
                 query.createdAt.$gte = start;
             }
             if (endDate) {
                 const end = new Date(endDate);
+                if (Number.isNaN(end.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid endDate' });
+                }
                 end.setHours(23, 59, 59, 999);
                 query.createdAt.$lte = end;
             }
@@ -814,11 +835,17 @@ export const getBetSessions = async (req, res) => {
             query.createdAt = {};
             if (startDate) {
                 const start = new Date(startDate);
+                if (Number.isNaN(start.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid startDate' });
+                }
                 start.setHours(0, 0, 0, 0);
                 query.createdAt.$gte = start;
             }
             if (endDate) {
                 const end = new Date(endDate);
+                if (Number.isNaN(end.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid endDate' });
+                }
                 end.setHours(23, 59, 59, 999);
                 query.createdAt.$lte = end;
             }
@@ -993,11 +1020,17 @@ export const downloadBetStatement = async (req, res) => {
             query.createdAt = {};
             if (startDate) {
                 const start = new Date(startDate);
+                if (Number.isNaN(start.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid startDate' });
+                }
                 start.setHours(0, 0, 0, 0);
                 query.createdAt.$gte = start;
             }
             if (endDate) {
                 const end = new Date(endDate);
+                if (Number.isNaN(end.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid endDate' });
+                }
                 end.setHours(23, 59, 59, 999);
                 query.createdAt.$lte = end;
             }
@@ -1152,11 +1185,17 @@ export const downloadMyBetStatement = async (req, res) => {
             query.createdAt = {};
             if (startDate) {
                 const start = new Date(startDate);
+                if (Number.isNaN(start.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid startDate' });
+                }
                 start.setHours(0, 0, 0, 0);
                 query.createdAt.$gte = start;
             }
             if (endDate) {
                 const end = new Date(endDate);
+                if (Number.isNaN(end.getTime())) {
+                    return res.status(400).json({ success: false, message: 'Invalid endDate' });
+                }
                 end.setHours(23, 59, 59, 999);
                 query.createdAt.$lte = end;
             }

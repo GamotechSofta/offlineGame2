@@ -25,7 +25,9 @@ export const getAllWallets = async (req, res) => {
         }
         const wallets = await Wallet.find(query)
             .populate('userId', 'username email phone')
-            .sort({ balance: -1 });
+            .sort({ balance: -1 })
+            .limit(2000)
+            .lean();
 
         res.status(200).json({ success: true, data: wallets });
     } catch (error) {
@@ -356,14 +358,15 @@ export const setBalance = async (req, res) => {
             const session = await mongoose.startSession();
             try {
                 await session.withTransaction(async () => {
-                    wallet = await Wallet.findOne({ userId }).session(session);
-                    if (!wallet) {
-                        wallet = new Wallet({ userId, balance: 0 });
-                    }
+                    const prevWallet = await Wallet.findOneAndUpdate(
+                        { userId },
+                        { $set: { balance: newBalance } },
+                        { upsert: true, new: false, session },
+                    ).lean();
 
-                    previousBalance = wallet.balance;
-                    diff = newBalance - previousBalance;
-                    wallet.balance = newBalance;
+                    previousBalance = Number(prevWallet?.balance || 0);
+                    diff = Math.round((newBalance - previousBalance) * 100) / 100;
+                    wallet = { userId, balance: newBalance };
 
                     if (diff !== 0) {
                         const player = await User.findById(userId).select('username').session(session);
@@ -377,8 +380,6 @@ export const setBalance = async (req, res) => {
                             session,
                         });
                     }
-
-                    await wallet.save({ session });
 
                     if (diff !== 0) {
                         const txType = diff >= 0 ? 'credit' : 'debit';
@@ -396,16 +397,15 @@ export const setBalance = async (req, res) => {
                 await session.endSession();
             }
         } else {
-            wallet = await Wallet.findOne({ userId });
-            if (!wallet) {
-                wallet = new Wallet({ userId, balance: 0 });
-            }
+            const prevWallet = await Wallet.findOneAndUpdate(
+                { userId },
+                { $set: { balance: newBalance } },
+                { upsert: true, new: false },
+            ).lean();
 
-            previousBalance = wallet.balance;
-            wallet.balance = newBalance;
-            await wallet.save();
-
-            diff = newBalance - previousBalance;
+            previousBalance = Number(prevWallet?.balance || 0);
+            wallet = { userId, balance: newBalance };
+            diff = Math.round((newBalance - previousBalance) * 100) / 100;
             if (diff !== 0) {
                 const txType = diff >= 0 ? 'credit' : 'debit';
                 const absDiff = Math.abs(diff);

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import SlotHistoryTable, { remainingAmountClassName } from '../twoDManagement/SlotHistoryTable';
 
@@ -23,12 +23,12 @@ const OldSlotsSection = ({
     slotPlayerListRows,
     handleOpenPlayerHistory,
 }) => {
+    const [renderNow] = useState(() => Date.now());
     const isRunningSlot = (slot) => {
         const startMs = new Date(slot?.slotStartIso || '').getTime();
         const endMs = new Date(slot?.slotEndIso || '').getTime();
         if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return false;
-        const nowMs = Date.now();
-        return nowMs >= startMs && nowMs < endMs;
+        return renderNow >= startMs && renderNow < endMs;
     };
 
     const runningHistorySlots = Array.isArray(historySlots)

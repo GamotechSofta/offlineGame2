@@ -148,6 +148,77 @@ export const launchOrengGame = async (req, res) => {
 };
 
 /**
+ * GET /api/v1/oreng/my-history?limit=200&gid=
+ * Returns the authenticated player's Oreng Casino transactions enriched with game metadata.
+ */
+export const getMyOrengHistory = async (req, res) => {
+    try {
+        const userId = req.userId;
+        if (!userId) {
+            return res.status(401).json({ success: false, message: 'Authentication required' });
+        }
+
+        const rawLimit = Number(req.query?.limit);
+        const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(rawLimit, 1000) : 200;
+        const gidFilter = String(req.query?.gid || '').trim();
+
+        const query = { userId };
+        if (gidFilter) {
+            query.gid = gidFilter;
+        }
+
+        const [transactions, catalog] = await Promise.all([
+            OrengTransaction.find(query)
+                .select('tranid bet win netDelta gid gameType roundId status createdAt')
+                .sort({ createdAt: -1 })
+                .limit(limit)
+                .lean(),
+            fetchOrengGames().catch(() => []),
+        ]);
+
+        const gameMap = new Map();
+        if (Array.isArray(catalog)) {
+            for (const g of catalog) {
+                if (g?.id != null) {
+                    gameMap.set(String(g.id), {
+                        name: String(g.name || '').trim(),
+                        provider: String(g.provider || '').trim(),
+                        media: String(g.media || '').trim(),
+                    });
+                }
+            }
+        }
+
+        const data = (transactions || []).map((tx) => {
+            const gidStr = tx?.gid != null ? String(tx.gid) : '';
+            const meta = gameMap.get(gidStr);
+            return {
+                _id: tx._id,
+                tranid: tx.tranid,
+                gid: gidStr,
+                gameName: meta?.name || (gidStr && gidStr !== 'unknown' ? `Casino Game #${gidStr}` : 'Casino Game'),
+                provider: meta?.provider || '',
+                gameImage: meta?.media || '',
+                gameType: tx.gameType || 'play',
+                roundId: tx.roundId || '',
+                bet: Number(tx.bet || 0) || 0,
+                win: Number(tx.win || 0) || 0,
+                netDelta: Number(tx.netDelta || 0) || 0,
+                status: tx.status || 'completed',
+                createdAt: tx.createdAt,
+            };
+        });
+
+        return res.status(200).json({ success: true, data });
+    } catch (error) {
+        return res.status(500).json({
+            success: false,
+            message: error.message || 'Failed to fetch casino bet history',
+        });
+    }
+};
+
+/**
  * Seamless Operations callback:
  * - opType 2051: Balance
  * - opType 2052: Credit Transfer (bet / win / refund)

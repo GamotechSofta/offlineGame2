@@ -882,6 +882,9 @@ export const getLottery3DCurrentSlot = async (req, res) => {
 
 export const getLottery3DCurrentSlotHints = async (req, res) => {
   try {
+    if (req.admin?.role !== 'super_admin') {
+      return res.status(403).json({ success: false, message: 'Super admin access required.' });
+    }
     const verification = await verifySecretDeclarePassword(req);
     if (!verification.success) {
       return res.status(verification.error.status).json(verification.error.body);
@@ -1952,18 +1955,22 @@ export const updateLottery3DSlotResult = async (req, res) => {
       return res.status(400).json({ success: false, message: 'result must be between 000 and 999.' });
     }
 
-    const ctx = getSlotContext(new Date(), '3d');
-    if (slotStartIso !== ctx.slotStartIso) {
+    const slotEndMs = new Date(slotStartIso).getTime() + SLOT_MS;
+    const declarationState = await getSlotDeclarationState(slotStartIso, GAME_MODE, slotEndMs);
+    if (declarationState?.declared) {
       return res.status(400).json({
         success: false,
-        message: 'Manual hint changes are allowed only for the current running slot.',
+        message: 'This slot is already declared. Manual result update is not allowed.',
       });
     }
 
-    if (Date.now() >= ctx.slotEndMs) {
+    const ctx = getSlotContext(new Date(), '3d');
+    const isCurrentRunningSlot = slotStartIso === ctx.slotStartIso && Date.now() < ctx.slotEndMs;
+    const isBeforeHintReveal = ctx.phase === 'study';
+    if (!isCurrentRunningSlot || !isBeforeHintReveal) {
       return res.status(400).json({
         success: false,
-        message: 'This slot has already closed. Hint changes are no longer allowed.',
+        message: 'Manual hint changes are allowed only for the current running slot before hint questions are visible.',
       });
     }
 

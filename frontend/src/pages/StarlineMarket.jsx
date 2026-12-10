@@ -191,9 +191,9 @@ const StarlineMarket = () => {
   const title = marketLabel || 'Starline';
 
   return (
-    <div className="min-h-screen bg-black text-white pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+    <div className="min-h-screen bg-[#0d1017] text-white pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
       <div className="w-full max-w-xl md:max-w-6xl lg:max-w-7xl mx-auto px-4 sm:px-6 md:px-8 pt-3">
-        <div className="flex items-center gap-3 md:gap-4 md:rounded-3xl md:border md:border-white/10 md:bg-[#111113] md:px-6 md:py-5 md:shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
+        <div className="flex items-center gap-3 md:gap-4 md:rounded-3xl md:border md:border-white/10 md:bg-[#121722] md:px-6 md:py-5 md:shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
           <button
             type="button"
             onClick={() => navigate('/startline-dashboard')}
@@ -233,7 +233,7 @@ const StarlineMarket = () => {
         <div className="mt-4 md:mt-6 grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 md:gap-5">
           {loading ? (
             Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="h-[225px] md:h-[285px] rounded-2xl md:rounded-3xl bg-[#202124] border border-white/10 animate-pulse" />
+              <div key={i} className="h-[225px] md:h-[285px] rounded-2xl md:rounded-3xl bg-[#121722] border border-white/10 animate-pulse" />
             ))
           ) : (
             items.map((m, idx) => {
@@ -289,7 +289,7 @@ const StarlineMarket = () => {
                   </div>
 
                   {/* Bottom info area */}
-                  <div className="bg-[#202124] border-t border-white/10 px-3 py-2.5 md:px-4 md:py-3.5">
+                  <div className="bg-[#121722] border-t border-white/10 px-3 py-2.5 md:px-4 md:py-3.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="text-[12px] md:text-sm font-extrabold text-[#d4af37] truncate">
                         {countdown}

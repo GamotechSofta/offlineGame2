@@ -106,10 +106,10 @@ const StartlineDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-black text-white pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+    <div className="min-h-screen bg-[#0d1017] text-white pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
       <div className="w-full max-w-xl md:max-w-4xl lg:max-w-5xl mx-auto px-4 sm:px-6 md:px-8 pt-3">
         {/* Header row (as per screenshot, in our theme) */}
-        <div className="flex items-center justify-between gap-3 md:rounded-3xl md:border md:border-white/10 md:bg-[#111113] md:px-6 md:py-5 md:shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
+        <div className="flex items-center justify-between gap-3 md:rounded-3xl md:border md:border-white/10 md:bg-[#121722] md:px-6 md:py-5 md:shadow-[0_18px_48px_rgba(0,0,0,0.55)]">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -129,7 +129,7 @@ const StartlineDashboard = () => {
           <button
             type="button"
             onClick={() => navigate('/bank')}
-            className="shrink-0 rounded-full bg-[#202124] border border-white/10 px-4 py-2 flex items-center gap-2 shadow-[0_8px_18px_rgba(0,0,0,0.35)]"
+            className="shrink-0 rounded-full bg-[#121722] border border-white/10 px-4 py-2 flex items-center gap-2 shadow-[0_8px_18px_rgba(0,0,0,0.35)]"
             aria-label="Wallet"
             title="Wallet"
           >
@@ -151,7 +151,7 @@ const StartlineDashboard = () => {
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 md:gap-6">
           {loadingGroups ? (
             Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-[120px] md:h-[140px] rounded-2xl bg-[#202124] border border-white/10 animate-pulse" />
+              <div key={i} className="h-[120px] md:h-[140px] rounded-2xl bg-[#121722] border border-white/10 animate-pulse" />
             ))
           ) : starlineGroups.length === 0 ? (
             <div className="col-span-full text-center py-8 text-white/60 text-sm">
@@ -163,7 +163,7 @@ const StartlineDashboard = () => {
                 <button
                   type="button"
                   onClick={() => openStarlineMarket(m.key, m.label)}
-                  className="group w-full rounded-2xl md:rounded-3xl border border-white/10 bg-[#202124] px-2.5 py-3 md:px-5 md:py-6 shadow-[0_10px_22px_rgba(0,0,0,0.35)] hover:border-[#d4af37]/40 hover:bg-[#222] active:scale-[0.98] md:hover:-translate-y-1 md:hover:shadow-[0_22px_60px_rgba(0,0,0,0.6)] transition-all"
+                  className="group w-full rounded-2xl md:rounded-3xl border border-white/10 bg-[#121722] px-2.5 py-3 md:px-5 md:py-6 shadow-[0_10px_22px_rgba(0,0,0,0.35)] hover:border-amber-400/40 hover:bg-[#161d2b] active:scale-[0.98] md:hover:-translate-y-1 md:hover:shadow-[0_22px_60px_rgba(0,0,0,0.6)] transition-all"
                   aria-label={m.label}
                 >
                   <div className="relative mx-auto w-12 h-12 md:w-16 md:h-16 rounded-2xl md:rounded-3xl bg-gradient-to-br from-[#f2c14e] to-[#d4af37] border border-black/20 overflow-hidden shadow-[0_8px_18px_rgba(242,193,78,0.22)] group-hover:shadow-[0_10px_28px_rgba(242,193,78,0.28)] transition-shadow">

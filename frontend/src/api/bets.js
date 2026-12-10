@@ -205,3 +205,27 @@ export async function getBetHistory(params = {}) {
     return { success: false, message: error?.message || 'Network error', data: [] };
   }
 }
+
+/**
+ * Fetch Oreng Casino bet/spin history for current authenticated player.
+ */
+export async function getOrengBetHistory(limit = 300) {
+  try {
+    if (!isUserLoggedIn()) {
+      return { success: false, message: 'Please log in', data: [] };
+    }
+
+    const url = `${API_BASE_URL}/oreng/my-history?limit=${encodeURIComponent(limit)}`;
+    const response = await fetchWithAuth(url, { headers: getAuthHeaders() });
+    if (response.status === 401) {
+      return { success: false, message: 'Session expired. Please log in again.', data: [] };
+    }
+    const data = await response.json();
+    if (!response.ok) {
+      return { success: false, message: data?.message || 'Failed to fetch casino history', data: [] };
+    }
+    return { success: true, data: Array.isArray(data?.data) ? data.data : [] };
+  } catch (error) {
+    return { success: false, message: error?.message || 'Network error', data: [] };
+  }
+}

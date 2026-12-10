@@ -53,7 +53,10 @@ const Sidebar = ({
     const adminRole = admin?.role || '';
 
     const allowedTabsKey = JSON.stringify(admin?.allowedTabs || []);
-    const menuItems = useMemo(() => buildMenuForAdmin(admin), [admin?.role, allowedTabsKey]);
+    const menuItems = useMemo(
+        () => buildMenuForAdmin({ role: adminRole, allowedTabs: allowedTabsKey ? JSON.parse(allowedTabsKey) : [] }),
+        [adminRole, allowedTabsKey]
+    );
 
     const sidebarTitle = getSidebarTitle(adminRole);
 

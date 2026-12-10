@@ -1,36 +1,43 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 import { useHeartbeat } from '../hooks/useHeartbeat';
 import { usePlayerWalletSocketSync } from '../hooks/usePlayerWalletSocketSync';
 import AppHeader from '../components/AppHeader';
 import BottomNavbar from '../components/BottomNavbar';
 import Home from '../pages/Home';
-import BidOptions from '../pages/BidOptions';
-import GameBid from '../pages/GameBid/index';
-import Bank from '../pages/Bank';
-import Funds from '../pages/Funds';
-import Download from '../pages/Download';
 import Login from '../pages/Login';
 import Signup from '../pages/Signup';
-import Passbook from '../pages/Passbook';
-import SupportLanding from '../pages/Support/SupportLanding';
-import SupportNew from '../pages/Support/SupportNew';
-import SupportStatus from '../pages/Support/SupportStatus';
-import Bids from '../pages/Bids';
-import Profile from '../pages/Profile';
-import BetHistory from '../pages/BetHistory';
-import MarketResultHistory from '../pages/MarketResultHistory';
-import TopWinners from '../pages/TopWinners';
-import GameRate from '../pages/GameRate';
-import LotteryDashboard from '../components/lottery/2d-lottery/LotteryDashboard';
-import ThreeDGame from '../components/lottery/3d-lottery/ThreeDGame';
-import LotteryQuizPage from '../pages/LotteryQuizPage';
-import ThreeDQuizPage from '../pages/ThreeDQuizPage';
-import GamesHub from '../pages/GamesHub';
-import GameLaunchEmbed from '../pages/GameLaunchEmbed';
-import ZoomTestPage from '../pages/ZoomTestPage';
 import { API_BASE_URL } from '../config/api';
 import { clearCurrentUser, getCurrentUser, setCurrentUser } from '../session/userSession';
+
+const BidOptions = lazy(() => import('../pages/BidOptions'));
+const GameBid = lazy(() => import('../pages/GameBid/index'));
+const Bank = lazy(() => import('../pages/Bank'));
+const Funds = lazy(() => import('../pages/Funds'));
+const Download = lazy(() => import('../pages/Download'));
+const Passbook = lazy(() => import('../pages/Passbook'));
+const SupportLanding = lazy(() => import('../pages/Support/SupportLanding'));
+const SupportNew = lazy(() => import('../pages/Support/SupportNew'));
+const SupportStatus = lazy(() => import('../pages/Support/SupportStatus'));
+const Bids = lazy(() => import('../pages/Bids'));
+const Profile = lazy(() => import('../pages/Profile'));
+const BetHistory = lazy(() => import('../pages/BetHistory'));
+const MarketResultHistory = lazy(() => import('../pages/MarketResultHistory'));
+const TopWinners = lazy(() => import('../pages/TopWinners'));
+const GameRate = lazy(() => import('../pages/GameRate'));
+const LotteryDashboard = lazy(() => import('../components/lottery/2d-lottery/LotteryDashboard'));
+const ThreeDGame = lazy(() => import('../components/lottery/3d-lottery/ThreeDGame'));
+const LotteryQuizPage = lazy(() => import('../pages/LotteryQuizPage'));
+const ThreeDQuizPage = lazy(() => import('../pages/ThreeDQuizPage'));
+const GamesHub = lazy(() => import('../pages/GamesHub'));
+const GameLaunchEmbed = lazy(() => import('../pages/GameLaunchEmbed'));
+const ZoomTestPage = lazy(() => import('../pages/ZoomTestPage'));
+
+const RouteLoader = () => (
+  <div className="flex min-h-[50vh] items-center justify-center bg-[#0d1017] text-xs font-semibold text-slate-400">
+    Loading...
+  </div>
+);
 
 // Scroll to top on route change
 const ScrollToTop = () => {
@@ -43,7 +50,9 @@ const ScrollToTop = () => {
       if (prevPathRef.current) {
         sessionStorage.setItem('prevPathname', prevPathRef.current);
       }
-    } catch (_) {}
+    } catch {
+      // ignore sessionStorage error
+    }
     prevPathRef.current = pathname;
 
     // Use requestAnimationFrame to ensure DOM has updated, then scroll
@@ -98,7 +107,7 @@ const Layout = ({ children }) => {
   );
 
   useEffect(() => {
-    const bg = isHomePage ? '#0d1017' : '#ffffff';
+    const bg = '#0d1017';
     document.documentElement.style.backgroundColor = bg;
     document.body.style.backgroundColor = bg;
   }, [isHomePage]);
@@ -183,7 +192,7 @@ const Layout = ({ children }) => {
         if (document.fullscreenElement && document.exitFullscreen) {
           await document.exitFullscreen();
         }
-      } catch (_) {
+      } catch {
         // Ignore browser policy failures.
       }
     };
@@ -232,7 +241,7 @@ const Layout = ({ children }) => {
           setHasUser(true);
           return;
         }
-      } catch (_) {
+      } catch {
         // ignore network check error and mark as logged out
       }
       clearCurrentUser({ emitEvent: false });
@@ -246,7 +255,7 @@ const Layout = ({ children }) => {
       window.removeEventListener('userLogin', check);
       window.removeEventListener('userLogout', check);
     };
-  }, [location.pathname]);
+  }, [isGamePlayPage, location.pathname]);
 
   useEffect(() => {
     if (isLotteryFullScreenPage) return;
@@ -255,7 +264,7 @@ const Layout = ({ children }) => {
         if (document.fullscreenElement && document.exitFullscreen) {
           await document.exitFullscreen();
         }
-      } catch (_) {
+      } catch {
         // Ignore if browser blocks fullscreen exit.
       }
 
@@ -266,7 +275,7 @@ const Layout = ({ children }) => {
         if (window.screen?.orientation?.lock) {
           await window.screen.orientation.lock('portrait');
         }
-      } catch (_) {
+      } catch {
         // Not supported on all mobile browsers/devices.
       }
     };
@@ -293,7 +302,9 @@ const Layout = ({ children }) => {
       if (document.fullscreenElement && document.exitFullscreen) {
         await document.exitFullscreen();
       }
-    } catch (_) {}
+    } catch {
+      // ignore fullscreen exit error
+    }
 
     try {
       if (window.screen?.orientation?.unlock) {
@@ -302,23 +313,22 @@ const Layout = ({ children }) => {
       if (window.screen?.orientation?.lock) {
         await window.screen.orientation.lock('portrait');
       }
-    } catch (_) {
+    } catch {
       // Some browsers require manual device rotation.
     }
   };
 
   const portraitPromptOverlay = showPortraitPrompt ? (
-    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 p-4">
-      <div className="w-full max-w-sm rounded border border-[#3b3b3b] bg-[#111] p-4 text-center text-white">
-        <h3 className="mb-2 text-lg font-semibold">Rotate Screen</h3>
-        <p className="mb-4 text-sm text-gray-300">
-          This screen works best in portrait mode.
-          Please rotate your phone vertically.
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+      <div className="w-full max-w-sm rounded-2xl border border-white/15 bg-[#121722] p-5 text-center text-white shadow-2xl">
+        <h3 className="mb-1.5 text-base font-extrabold text-amber-400">Rotate Screen</h3>
+        <p className="mb-4 text-xs text-slate-300">
+          This screen works best in portrait mode. Please rotate your phone vertically.
         </p>
         <button
           type="button"
           onClick={handleRotatePortrait}
-          className="h-10 w-full rounded border border-[#2563eb] bg-[#3b82f6] font-semibold"
+          className="h-10 w-full rounded-xl bg-amber-500 text-xs font-extrabold text-slate-950 hover:bg-amber-400 transition-colors"
         >
           Switch to Portrait
         </button>
@@ -356,7 +366,7 @@ const Layout = ({ children }) => {
   // Same header (logoipsum, Download App, bell) for all pages - mobile-style
   if (isHomePage) {
     return (
-      <div className="min-h-screen min-h-ios-screen pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 bg-[#0d1017] w-full">
+      <div className="min-h-screen min-h-ios-screen bg-[#0d1017] w-full">
         <AppHeader />
         <div>
           {children}
@@ -368,7 +378,7 @@ const Layout = ({ children }) => {
   }
 
   return (
-    <div className="min-h-screen min-h-ios-screen pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-0 w-full max-w-full overflow-x-hidden bg-white">
+    <div className="min-h-screen min-h-ios-screen pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-8 w-full max-w-full overflow-x-hidden bg-[#0d1017] text-white">
       <AppHeader />
       <div className="pt-[var(--app-header-height,56px)]">
         {children}
@@ -385,33 +395,35 @@ const AppRoutes = () => {
     <Router>
       <ScrollToTop />
       <Layout>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/bidoptions" element={<BidOptions />} />
-          <Route path="/game-bid" element={<GameBid />} />
-          <Route path="/bank" element={<Bank />} />
-          <Route path="/funds" element={<Funds />} />
-          <Route path="/download" element={<Download />} />
-          <Route path="/passbook" element={<Passbook />} />
-          <Route path="/support" element={<SupportLanding />} />
-          <Route path="/support/new" element={<SupportNew />} />
-          <Route path="/support/status" element={<SupportStatus />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/bids" element={<Bids />} />
-          <Route path="/bet-history" element={<BetHistory />} />
-          <Route path="/market-result-history" element={<MarketResultHistory />} />
-          <Route path="/profile" element={<Profile />} />
-          <Route path="/top-winners" element={<TopWinners />} />
-          <Route path="/game-rate" element={<GameRate />} />
-          <Route path="/games" element={<GamesHub />} />
-          <Route path="/games/play/:gameCode" element={<GameLaunchEmbed />} />
-          <Route path="/lottery" element={<LotteryDashboard />} />
-          <Route path="/lottery/quiz" element={<LotteryQuizPage />} />
-          <Route path="/lottery/3d/quiz" element={<ThreeDQuizPage />} />
-          <Route path="/lottery/3d" element={<ThreeDGame />} />
-          <Route path="/zoom-test" element={<ZoomTestPage />} />
-        </Routes>
+        <Suspense fallback={<RouteLoader />}>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/bidoptions" element={<BidOptions />} />
+            <Route path="/game-bid" element={<GameBid />} />
+            <Route path="/bank" element={<Bank />} />
+            <Route path="/funds" element={<Funds />} />
+            <Route path="/download" element={<Download />} />
+            <Route path="/passbook" element={<Passbook />} />
+            <Route path="/support" element={<SupportLanding />} />
+            <Route path="/support/new" element={<SupportNew />} />
+            <Route path="/support/status" element={<SupportStatus />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/bids" element={<Bids />} />
+            <Route path="/bet-history" element={<BetHistory />} />
+            <Route path="/market-result-history" element={<MarketResultHistory />} />
+            <Route path="/profile" element={<Profile />} />
+            <Route path="/top-winners" element={<TopWinners />} />
+            <Route path="/game-rate" element={<GameRate />} />
+            <Route path="/games" element={<GamesHub />} />
+            <Route path="/games/play/:gameCode" element={<GameLaunchEmbed />} />
+            <Route path="/lottery" element={<LotteryDashboard />} />
+            <Route path="/lottery/quiz" element={<LotteryQuizPage />} />
+            <Route path="/lottery/3d/quiz" element={<ThreeDQuizPage />} />
+            <Route path="/lottery/3d" element={<ThreeDGame />} />
+            <Route path="/zoom-test" element={<ZoomTestPage />} />
+          </Routes>
+        </Suspense>
       </Layout>
     </Router>
   );

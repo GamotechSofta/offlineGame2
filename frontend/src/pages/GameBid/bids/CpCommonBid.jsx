@@ -78,6 +78,7 @@ const CpCommonBid = ({ market, title }) => {
     };
 
     const lastAutoWarnKeyRef = useRef('');
+    const rowBatchSeqRef = useRef(0);
 
     // Auto-generate rows when inputs are ready (no Generate/Add-to-list button).
     useEffect(() => {
@@ -113,10 +114,10 @@ const CpCommonBid = ({ market, title }) => {
         }
 
         lastAutoWarnKeyRef.current = '';
-        const now = Date.now();
+        const batchId = ++rowBatchSeqRef.current;
         setGeneratedRows(
             result.data.map((row, idx) => ({
-                id: `${row.pana}-${now}-${idx}`,
+                id: `${row.pana}-${batchId}-${idx}`,
                 pana: row.pana,
                 points: String(row.points),
             }))
@@ -221,33 +222,33 @@ const CpCommonBid = ({ market, title }) => {
             setSelectedDate={handleDateChange}
             hideFooter
             walletBalance={walletBefore}
-            contentPaddingClass="pb-10"
+            contentPaddingClass="pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] md:pb-8"
             dateSessionGridClassName="!pb-1"
             dateSessionControlClassName="!min-h-[36px] !h-[36px] !py-1.5 !text-[11px] sm:!text-xs"
             extraHeader={
                 <>
                     <div className="md:hidden w-full px-3 py-1">
                         <div className="grid grid-cols-2 gap-1.5 md:gap-2">
-                            <div className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 md:px-3 md:py-2 text-center">
-                                <div className="text-[11px] text-gray-600 font-medium">Count</div>
-                                <div className="text-base font-bold text-[#1B3150] leading-tight">{bidsCount}</div>
+                            <div className="rounded-xl border border-white/15 bg-[#121722] px-2 py-1.5 md:px-3 md:py-2 text-center">
+                                <div className="text-[11px] text-slate-400 font-medium">Count</div>
+                                <div className="text-base font-bold text-amber-400 leading-tight">{bidsCount}</div>
                             </div>
-                            <div className="rounded-xl border border-gray-300 bg-white px-2 py-1.5 md:px-3 md:py-2 text-center">
-                                <div className="text-[11px] text-gray-600 font-medium">Bet Amount</div>
-                                <div className="text-base font-bold text-[#1B3150] leading-tight">{totalPoints}</div>
+                            <div className="rounded-xl border border-white/15 bg-[#121722] px-2 py-1.5 md:px-3 md:py-2 text-center">
+                                <div className="text-[11px] text-slate-400 font-medium">Bet Amount</div>
+                                <div className="text-base font-bold text-amber-400 leading-tight">{totalPoints}</div>
                             </div>
                         </div>
                     </div>
                     <div className="hidden md:flex pr-12 pl-1 pb-0 justify-end w-full">
                         <div className="inline-flex items-center gap-2 md:gap-4">
                             <div className="text-center">
-                                <div className="text-[10px] md:text-xs text-gray-500">Count</div>
-                                <div className="text-xs md:text-base font-bold text-[#1B3150]">{bidsCount}</div>
+                                <div className="text-[10px] md:text-xs text-slate-400">Count</div>
+                                <div className="text-xs md:text-base font-bold text-amber-400">{bidsCount}</div>
                             </div>
-                            <div className="w-px h-6 md:h-8 bg-gray-200" />
+                            <div className="w-px h-6 md:h-8 bg-white/10" />
                             <div className="text-center">
-                                <div className="text-[10px] md:text-xs text-gray-500">Bet Amount</div>
-                                <div className="text-xs md:text-base font-bold text-[#1B3150]">{totalPoints}</div>
+                                <div className="text-[10px] md:text-xs text-slate-400">Bet Amount</div>
+                                <div className="text-xs md:text-base font-bold text-amber-400">{totalPoints}</div>
                             </div>
                         </div>
                     </div>
@@ -256,7 +257,7 @@ const CpCommonBid = ({ market, title }) => {
         >
             <div className="px-3 sm:px-4 pt-0 pb-2 min-h-0">
                 {warning && (
-                    <div className="fixed top-16 sm:top-20 left-1/2 transform -translate-x-1/2 z-50 bg-white border border-green-200 text-green-600 rounded-lg px-3 py-2.5 text-xs sm:text-sm font-medium shadow-xl max-w-[calc(100%-2rem)] sm:max-w-md backdrop-blur-sm">
+                    <div className="fixed top-[calc(var(--app-header-height,56px)+10px)] left-1/2 -translate-x-1/2 z-[60] bg-[#121722] border border-emerald-500/30 text-emerald-400 rounded-lg px-3 py-2.5 text-xs sm:text-sm font-medium shadow-xl max-w-[calc(100%-2rem)] sm:max-w-md backdrop-blur-sm">
                         {warning}
                     </div>
                 )}
@@ -266,32 +267,32 @@ const CpCommonBid = ({ market, title }) => {
                         <div>
                             <div className="mb-2">
                                 <div className="flex items-center justify-between mb-1 gap-3">
-                                    <div className="block text-[11px] sm:text-xs font-semibold text-gray-500">
+                                    <div className="block text-[11px] sm:text-xs font-semibold text-slate-400">
                                         Select Digits
                                     </div>
                                     <div className="flex items-center gap-2 sm:gap-3">
-                                        <label className="inline-flex items-center gap-2 text-[12px] sm:text-sm font-semibold text-gray-800">
+                                        <label className="inline-flex items-center gap-2 text-[12px] sm:text-sm font-semibold text-white">
                                         <input
                                             type="checkbox"
-                                            className="h-5 w-5 sm:h-6 sm:w-6 rounded border-2 border-gray-500 text-[#1B3150] focus:ring-[#1B3150]"
+                                            className="h-5 w-5 sm:h-6 sm:w-6 rounded border-2 border-white/30 text-amber-400 focus:ring-amber-400"
                                             checked={includeSp}
                                             onChange={(e) => setIncludeSp(e.target.checked)}
                                         />
                                         <span>SP</span>
                                         </label>
-                                        <label className="inline-flex items-center gap-2 text-[12px] sm:text-sm font-semibold text-gray-800">
+                                        <label className="inline-flex items-center gap-2 text-[12px] sm:text-sm font-semibold text-white">
                                             <input
                                                 type="checkbox"
-                                                className="h-5 w-5 sm:h-6 sm:w-6 rounded border-2 border-gray-500 text-[#1B3150] focus:ring-[#1B3150]"
+                                                className="h-5 w-5 sm:h-6 sm:w-6 rounded border-2 border-white/30 text-amber-400 focus:ring-amber-400"
                                                 checked={includeDp}
                                                 onChange={(e) => setIncludeDp(e.target.checked)}
                                             />
                                             <span>DP</span>
                                         </label>
-                                        <label className="inline-flex items-center gap-2 text-[12px] sm:text-sm font-semibold text-gray-800">
+                                        <label className="inline-flex items-center gap-2 text-[12px] sm:text-sm font-semibold text-white">
                                             <input
                                                 type="checkbox"
-                                                className="h-5 w-5 sm:h-6 sm:w-6 rounded border-2 border-gray-500 text-[#1B3150] focus:ring-[#1B3150]"
+                                                className="h-5 w-5 sm:h-6 sm:w-6 rounded border-2 border-white/30 text-amber-400 focus:ring-amber-400"
                                                 checked={includeTriple}
                                                 onChange={(e) => setIncludeTriple(e.target.checked)}
                                             />
@@ -311,8 +312,8 @@ const CpCommonBid = ({ market, title }) => {
                                             aria-pressed={selected}
                                             className={`min-h-[40px] h-10 rounded-md font-bold text-sm sm:text-base transition-all active:scale-[0.98] border ${
                                                 selected
-                                                    ? 'bg-[#1B3150] text-white border-[#1B3150]'
-                                                    : 'bg-white text-[#1B3150] border-gray-300 hover:bg-[#1B3150]/5'
+                                                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                                    : 'bg-[#121722] text-amber-400 border-white/15 hover:bg-amber-500/10'
                                             }`}
                                         >
                                             {d}
@@ -321,36 +322,36 @@ const CpCommonBid = ({ market, title }) => {
                                 })}
                             </div>
                             <div className="flex items-center gap-2 mt-3">
-                                <label className="shrink-0 w-24 text-xs sm:text-sm font-semibold text-gray-600">Enter Digit</label>
+                                <label className="shrink-0 w-24 text-xs sm:text-sm font-semibold text-slate-400">Enter Digit</label>
                                 <input
                                     type="text"
                                     value={selectedDigits.join(',')}
                                     readOnly
                                     placeholder="e.g. 1,2"
-                                    className="flex-1 min-w-0 min-h-[40px] h-10 sm:h-11 bg-white border border-gray-300 rounded-lg px-3 text-sm sm:text-base font-semibold text-gray-800"
+                                    className="flex-1 min-w-0 min-h-[40px] h-10 sm:h-11 bg-[#121722] border border-white/15 rounded-lg px-3 text-sm sm:text-base font-semibold text-white"
                                 />
                             </div>
                         </div>
                         <div className="flex items-center gap-2">
-                            <label className="shrink-0 w-24 text-xs sm:text-sm font-semibold text-gray-600">Enter Points</label>
+                            <label className="shrink-0 w-24 text-xs sm:text-sm font-semibold text-slate-400">Enter Points</label>
                             <input
                                 type="text"
                                 inputMode="numeric"
                                 value={pointsInput}
                                 onChange={(e) => setPointsInput((e.target.value ?? '').replace(/\D/g, '').slice(0, 6))}
                                 placeholder="Points"
-                                className="flex-1 min-w-0 min-h-[40px] h-10 sm:h-11 bg-white border border-gray-300 rounded-lg px-3 text-sm sm:text-base font-semibold text-gray-800"
+                                className="flex-1 min-w-0 min-h-[40px] h-10 sm:h-11 bg-[#121722] border border-white/15 rounded-lg px-3 text-sm sm:text-base font-semibold text-white"
                             />
                             <button
                                 type="button"
                                 onClick={clearLocal}
-                                className="min-h-[40px] h-10 px-4 rounded-md text-[11px] sm:text-xs font-semibold border-2 border-[#1B3150]/30 text-[#1B3150] bg-white hover:bg-[#1B3150]/5 active:scale-[0.98] transition-all shrink-0"
+                                className="min-h-[40px] h-10 px-4 rounded-md text-[11px] sm:text-xs font-semibold border-2 border-amber-400/30 text-amber-400 bg-[#121722] hover:bg-amber-500/10 active:scale-[0.98] transition-all shrink-0"
                             >
                                 Clear
                             </button>
                         </div>
                         <div className="flex items-center gap-2">
-                            <label className="shrink-0 w-24 text-xs sm:text-sm font-semibold text-gray-600">Quick Points</label>
+                            <label className="shrink-0 w-24 text-xs sm:text-sm font-semibold text-slate-400">Quick Points</label>
                             <div className="flex-1 min-w-0 grid grid-cols-5 gap-2">
                                 {[10, 20, 30, 40, 50].map((pts) => {
                                     const selected = String(pointsInput || '') === String(pts);
@@ -361,8 +362,8 @@ const CpCommonBid = ({ market, title }) => {
                                             onClick={() => setPointsInput(String(pts))}
                                             className={`min-h-[34px] h-9 rounded-md text-xs sm:text-sm font-semibold border transition-all active:scale-[0.98] ${
                                                 selected
-                                                    ? 'bg-[#1B3150] text-white border-[#1B3150]'
-                                                    : 'bg-white text-[#1B3150] border-gray-300 hover:bg-[#1B3150]/5'
+                                                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                                                    : 'bg-[#121722] text-amber-400 border-white/15 hover:bg-amber-500/10'
                                             }`}
                                         >
                                             {pts}
@@ -376,7 +377,7 @@ const CpCommonBid = ({ market, title }) => {
                                 type="button"
                                 onClick={openReview}
                                 disabled={!bidsCount || !bettingAllowed}
-                                className={`flex-1 bg-[#1B3150] text-white font-semibold text-sm sm:text-base py-2.5 min-h-[40px] h-10 rounded-lg shadow-lg hover:bg-[#152842] transition-all active:scale-[0.98] ${
+                                className={`flex-1 bg-amber-500 text-slate-950 font-semibold text-sm sm:text-base py-2.5 min-h-[40px] h-10 rounded-lg shadow-lg hover:bg-amber-400 transition-all active:scale-[0.98] ${
                                     !bidsCount || !bettingAllowed ? 'opacity-50 cursor-not-allowed' : ''
                                 }`}
                             >
@@ -386,37 +387,37 @@ const CpCommonBid = ({ market, title }) => {
                     </div>
 
                     <div className="w-full md:w-1/2 flex-1 min-w-0">
-                        <div className="grid grid-cols-4 gap-1 sm:gap-2 text-center text-[#1B3150] font-bold text-xs sm:text-sm mb-2 px-1">
+                        <div className="grid grid-cols-4 gap-1 sm:gap-2 text-center text-amber-400 font-bold text-xs sm:text-sm mb-2 px-1">
                             <div>Pana</div>
                             <div>Point</div>
                             <div>Type</div>
                             <div>Delete</div>
                         </div>
-                        <div className="h-px bg-[#1B3150] w-full mb-2" />
+                        <div className="h-px bg-[#121722]/10 w-full mb-2" />
                         <div className="max-h-[520px] sm:max-h-[560px] overflow-y-auto space-y-2 pr-0.5">
                             {generatedRows.length === 0 ? (
-                                <div className="py-6 text-center text-gray-400 text-sm">
+                                <div className="py-6 text-center text-slate-500 text-sm">
                                     Select digits, choose SP/DP/SPDPT and enter points to generate
                                 </div>
                             ) : (
                                 generatedRows.map((row) => (
-                                    <div key={row.id} className="grid grid-cols-4 gap-1 sm:gap-2 text-center items-center py-2.5 px-2 bg-gray-50 rounded-lg border-2 border-gray-300 text-sm">
-                                        <div className="font-bold text-gray-800">{row.pana}</div>
+                                    <div key={row.id} className="grid grid-cols-4 gap-1 sm:gap-2 text-center items-center py-2.5 px-2 bg-[#0b0e14] rounded-lg border-2 border-white/15 text-sm">
+                                        <div className="font-bold text-white">{row.pana}</div>
                                         <div className="px-0.5 min-w-0">
                                             <input
                                                 type="text"
                                                 inputMode="numeric"
                                                 value={row.points}
                                                 onChange={(e) => updatePoint(row.id, e.target.value)}
-                                                className="w-full h-8 rounded-lg border border-gray-300 text-center font-bold text-[#1B3150] text-sm focus:outline-none focus:border-[#1B3150]"
+                                                className="w-full h-8 rounded-lg bg-[#121722] text-white border border-white/15 text-center font-bold text-amber-400 text-sm focus:outline-none focus:border-amber-400"
                                             />
                                         </div>
-                                        <div className="text-sm font-semibold text-[#1B3150]">{session}</div>
+                                        <div className="text-sm font-semibold text-amber-400">{session}</div>
                                         <div className="flex justify-center">
                                             <button
                                                 type="button"
                                                 onClick={() => removeRow(row.id)}
-                                                className="p-2 text-red-500 hover:text-red-600 active:scale-95"
+                                                className="p-2 text-rose-400 hover:text-rose-400 active:scale-95"
                                                 aria-label="Delete"
                                             >
                                                 <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>

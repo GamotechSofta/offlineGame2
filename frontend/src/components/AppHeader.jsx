@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { getBalance, updateUserBalance } from '../api/bets';
 import { API_BASE_URL, ANDROID_APK_URL } from '../config/api';
@@ -12,6 +12,7 @@ const AppHeader = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [user, setUser] = useState(() => getCurrentUser());
   const [balance, setBalance] = useState(null);
+  const [refreshingBalance, setRefreshingBalance] = useState(false);
 
   const menuItems = [
     { label: 'My Bets', path: '/bids' },
@@ -22,13 +23,39 @@ const AppHeader = () => {
     { label: 'Logout', path: '/login' }
   ];
 
-  const loadStoredBalance = () => {
+  const loadStoredBalance = useCallback(() => {
     try {
       const sessionUser = getCurrentUser() || {};
       const b = sessionUser?.balance ?? sessionUser?.walletBalance ?? sessionUser?.wallet ?? 0;
       setBalance(Number(b));
-    } catch (_) {
+    } catch {
       setBalance(0);
+    }
+  }, []);
+
+  const fetchAndUpdateBalance = useCallback(async () => {
+    try {
+      const sessionUser = getCurrentUser();
+      const userId = sessionUser?.id || sessionUser?._id;
+      if (!userId) return;
+      const res = await getBalance();
+      if (res.success && res.data?.balance != null) {
+        updateUserBalance(res.data.balance);
+        setBalance(res.data.balance);
+      }
+    } catch {
+      // ignore background balance fetch error
+    }
+  }, []);
+
+  const handleRefreshBalance = async (e) => {
+    e.stopPropagation();
+    if (refreshingBalance) return;
+    setRefreshingBalance(true);
+    try {
+      await fetchAndUpdateBalance();
+    } finally {
+      setTimeout(() => setRefreshingBalance(false), 350);
     }
   };
 
@@ -39,21 +66,6 @@ const AppHeader = () => {
     };
 
     checkUser();
-
-    // Fetch balance from server
-    const fetchAndUpdateBalance = async () => {
-      try {
-        const sessionUser = getCurrentUser();
-        const userId = sessionUser?.id || sessionUser?._id;
-        if (!userId) return;
-        const res = await getBalance();
-        if (res.success && res.data?.balance != null) {
-          updateUserBalance(res.data.balance);
-          setBalance(res.data.balance);
-        }
-      } catch (_) {}
-    };
-
     fetchAndUpdateBalance();
 
     const unsubscribe = subscribeUserSession(checkUser);
@@ -77,7 +89,7 @@ const AppHeader = () => {
       window.removeEventListener('userLogout', checkUser);
       window.removeEventListener('balanceUpdated', handleBalanceUpdate);
     };
-  }, []);
+  }, [fetchAndUpdateBalance, loadStoredBalance]);
 
   useEffect(() => {
     const updateHeaderHeightVar = () => {
@@ -106,7 +118,9 @@ const AppHeader = () => {
   const handleLogout = async () => {
     try {
       await fetch(`${API_BASE_URL}/users/logout`, { method: 'POST', credentials: 'include' });
-    } catch (_) {}
+    } catch {
+      // ignore logout request failure
+    }
     clearCurrentUser();
     setUser(null);
     navigate('/login', { replace: true });
@@ -140,43 +154,112 @@ const AppHeader = () => {
     <>
       <div
         ref={headerRef}
-        className={`fixed top-0 left-0 right-0 z-50 w-full pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))] py-1 sm:py-1 md:py-1.5 pt-[calc(0.375rem+env(safe-area-inset-top,0px))] sm:pt-[calc(0.25rem+env(safe-area-inset-top,0px))] md:pt-[calc(0.375rem+env(safe-area-inset-top,0px))] pb-1 sm:pb-1 md:pb-1.5 transition-colors ${
+        className={`fixed top-0 left-0 right-0 z-50 w-full pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-[max(1.25rem,env(safe-area-inset-left))] sm:pr-[max(1.25rem,env(safe-area-inset-right))] md:pl-[max(1.5rem,env(safe-area-inset-left))] md:pr-[max(1.5rem,env(safe-area-inset-right))] py-1.5 sm:py-1.5 md:py-1.5 pt-[calc(0.45rem+env(safe-area-inset-top,0px))] sm:pt-[calc(0.35rem+env(safe-area-inset-top,0px))] md:pt-[calc(0.375rem+env(safe-area-inset-top,0px))] transition-colors ${
           isRoyalHome
             ? 'bg-transparent text-white'
-            : 'bg-white border-b-2 border-gray-300'
+            : 'bg-[#0d1017]/95 backdrop-blur-md border-b border-white/[0.08] text-white'
         }`}
       >
         <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 sm:gap-2 md:gap-3">
+          {/* Mobile Home Header (Logo left, Wallet+Refresh & Hamburger right) */}
+          {isRoyalHome && (
+            <div className="flex w-full items-center justify-between gap-2 lg:hidden">
+              <button
+                type="button"
+                onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                className="!min-h-0 flex items-center text-left active:scale-95 transition-transform shrink-0"
+                aria-label="Shree Balaji Home"
+              >
+                <img
+                  src="/images/shreebalaji-logo.PNG"
+                  alt="Shree Balaji"
+                  className="!h-8 sm:!h-9 !w-auto !max-w-[185px] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+                />
+              </button>
+
+              <div className="flex items-center gap-2">
+                <div className="flex items-center overflow-hidden rounded-lg border border-amber-500/45 bg-transparent">
+                  <button
+                    type="button"
+                    onClick={() => navigate('/funds')}
+                    className="!min-h-0 flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-amber-400 transition hover:bg-white/[0.04]"
+                    title="Wallet / Funds"
+                  >
+                    <span className="tabular-nums">₹ {formattedBalance}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRefreshBalance}
+                    className="!min-h-0 flex items-center justify-center border-l border-amber-500/20 px-2 py-1.5 text-amber-300 transition hover:bg-white/[0.06]"
+                    title="Refresh Balance"
+                    aria-label="Refresh Balance"
+                  >
+                    <svg
+                      className={`h-3.5 w-3.5 ${refreshingBalance ? 'animate-spin' : ''}`}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={2}
+                      viewBox="0 0 24 24"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setIsMenuOpen(true)}
+                  className="!min-h-0 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-transparent text-slate-200 transition active:scale-95 hover:border-amber-400/50"
+                  aria-label="Open menu"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Desktop Home Header & All Secondary Pages */}
+          <div className={isRoyalHome ? 'hidden lg:flex w-full items-center justify-between gap-3' : 'flex w-full items-center justify-between gap-2 sm:gap-2 md:gap-3'}>
           {/* Hamburger Menu, Brand Logo & Desktop Nav */}
           <div className="flex items-center gap-2 sm:gap-3 md:gap-4">
             <button
               type="button"
               onClick={() => setIsMenuOpen(true)}
-              className={`w-8 h-8 sm:w-7 sm:h-7 md:w-8 md:h-8 shrink-0 rounded-lg flex items-center justify-center cursor-pointer active:scale-95 transition-all duration-200 shadow-sm ${
-                isRoyalHome
-                  ? 'bg-[#10192d] border border-amber-500/35 hover:border-amber-400'
-                  : 'bg-gray-50 border-2 border-gray-300 hover:bg-gray-100'
-              }`}
+              className="!min-h-0 w-8 h-8 sm:w-7 sm:h-7 md:w-8 md:h-8 shrink-0 rounded-lg flex items-center justify-center cursor-pointer active:scale-95 transition-all duration-200 bg-transparent border border-amber-500/40 hover:border-amber-400"
               aria-label="Open menu"
             >
               <div className="flex flex-col gap-1">
-                <div className={`w-4 h-[2px] rounded-full ${isRoyalHome ? 'bg-amber-300' : 'bg-black'}`}></div>
-                <div className={`w-3.5 h-[2px] rounded-full ${isRoyalHome ? 'bg-amber-300' : 'bg-black'}`}></div>
-                <div className={`w-3 h-[2px] rounded-full ${isRoyalHome ? 'bg-amber-300' : 'bg-black'}`}></div>
+                <div className="w-4 h-[2px] rounded-full bg-amber-300"></div>
+                <div className="w-3.5 h-[2px] rounded-full bg-amber-300"></div>
+                <div className="w-3 h-[2px] rounded-full bg-amber-300"></div>
               </div>
             </button>
 
             {!isRoyalHome && (
               <Link
                 to="/"
-                className="w-8 h-8 sm:w-7 sm:h-7 md:w-8 md:h-8 shrink-0 rounded-lg bg-gray-50 border-2 border-gray-300 flex items-center justify-center cursor-pointer active:scale-95 hover:bg-gray-100 transition-all duration-200 shadow-sm"
+                className="!min-h-0 w-8 h-8 sm:w-7 sm:h-7 md:w-8 md:h-8 shrink-0 rounded-lg bg-[#121722] border border-white/15 flex items-center justify-center cursor-pointer active:scale-95 hover:border-amber-400/60 text-amber-300 transition-all duration-200"
                 title="Home"
               >
-                <svg className="w-4 h-4 text-black" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
                 </svg>
               </Link>
             )}
+
+            <Link
+              to="/"
+              className="!min-h-0 flex items-center shrink-0 active:scale-95 transition-transform"
+              aria-label="Shree Balaji Home"
+            >
+              <img
+                src="/images/shreebalaji-logo.PNG"
+                alt="Shree Balaji"
+                className="!h-10 lg:!h-12 !w-auto !max-w-[240px] object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]"
+              />
+            </Link>
           </div>
 
           {/* Right side buttons - Download, Wallet + Deposit, Profile */}
@@ -185,51 +268,38 @@ const AppHeader = () => {
               <button
                 type="button"
                 onClick={() => window.open(ANDROID_APK_URL, '_blank', 'noopener,noreferrer')}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg bg-gray-50 border-2 border-gray-300 px-2 md:px-2.5 py-1 md:py-1.5 hover:bg-gray-100 hover:border-gray-400 transition-colors"
+                className="!min-h-0 flex shrink-0 items-center gap-1.5 rounded-lg bg-[#121722] border border-white/15 px-2 md:px-2.5 py-1 md:py-1.5 text-slate-200 hover:border-amber-400/50 transition-colors"
                 title="Download App"
               >
-                <svg className="w-5 h-5 md:w-6 md:h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                <svg className="w-4 h-4 md:w-5 md:h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                   <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                 </svg>
-                <span className="text-xs md:text-sm font-bold text-gray-800 hidden sm:inline">Download</span>
+                <span className="text-xs md:text-sm font-semibold hidden sm:inline">Download</span>
               </button>
             )}
 
-            {isRoyalHome ? (
-              <div className="flex items-center overflow-hidden rounded-lg border border-white/10 bg-[#151a24]">
-                <button
-                  type="button"
-                  onClick={() => navigate('/funds')}
-                  className="flex items-center gap-2 px-3 py-1.5 text-xs sm:text-sm font-medium text-white transition hover:bg-white/[0.04]"
-                >
-                  <span className="tabular-nums font-semibold">₹{formattedBalance}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => navigate('/funds?tab=add-fund')}
-                  className="bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
-                >
-                  Deposit
-                </button>
-              </div>
-            ) : (
+            <div className="flex items-center overflow-hidden rounded-lg border border-white/20 bg-transparent">
               <button
-                onClick={() => navigate('/funds?tab=add-fund')}
-                className="flex shrink-0 items-center gap-1.5 md:gap-2 lg:gap-2.5 rounded-lg bg-gray-50 border-2 border-gray-300 px-2 md:px-2.5 lg:px-3 py-1 md:py-1.5 hover:bg-gray-100 hover:border-gray-400 transition-colors"
+                type="button"
+                onClick={() => navigate('/funds')}
+                className="!min-h-0 flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium text-white transition hover:bg-white/[0.04]"
               >
-                <svg className="w-5 h-5 md:w-6 md:h-6 text-[#1B3150]" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 7.5h16.5A1.5 1.5 0 0121.75 9v9a1.5 1.5 0 01-1.5 1.5H3.75A1.5 1.5 0 012.25 18V9a1.5 1.5 0 011.5-1.5z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 14.25a1.5 1.5 0 100-3 1.5 1.5 0 000 3zM6.75 7.5V6A1.5 1.5 0 018.25 4.5h7.5A1.5 1.5 0 0117.25 6v1.5" />
-                </svg>
-                <span className="text-xs md:text-sm lg:text-base font-bold text-gray-800">₹{formattedBalance}</span>
+                <span className="tabular-nums font-semibold">₹{formattedBalance}</span>
               </button>
-            )}
+              <button
+                type="button"
+                onClick={() => navigate('/funds?tab=add-fund')}
+                className="!min-h-0 bg-amber-500 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+              >
+                Deposit
+              </button>
+            </div>
 
             {isRoyalHome && (
               <button
                 type="button"
                 onClick={() => navigate('/download')}
-                className="relative hidden sm:flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/30 bg-[#10192d] text-amber-300 hover:border-amber-400"
+                className="!min-h-0 relative hidden sm:flex h-8 w-8 items-center justify-center rounded-lg border border-amber-500/40 bg-transparent text-amber-300 hover:border-amber-400"
                 title="Download App / Updates"
                 aria-label="Notifications"
               >
@@ -244,18 +314,12 @@ const AppHeader = () => {
             <button
               type="button"
               onClick={handleProfileClick}
-              className={`w-8 h-8 sm:w-7 sm:h-7 md:w-8 md:h-8 shrink-0 rounded-full sm:rounded-lg flex items-center justify-center cursor-pointer active:scale-95 transition-all duration-200 shadow-sm ${
-                isRoyalHome
-                  ? 'bg-[#10192d] border border-amber-400/60 text-amber-200 hover:border-amber-300'
-                  : user
-                    ? 'bg-gray-50 border-2 border-gray-500 hover:bg-gray-100 hover:border-[#1B3150]'
-                    : 'bg-white border-2 border-gray-400 hover:bg-gray-50 hover:border-[#1B3150]'
-              }`}
+              className="!min-h-0 w-8 h-8 sm:w-7 sm:h-7 md:w-8 md:h-8 shrink-0 rounded-full sm:rounded-lg flex items-center justify-center cursor-pointer active:scale-95 transition-all duration-200 bg-transparent border border-amber-400/60 text-amber-200 hover:border-amber-300"
               title={user ? `${user.username} - View Profile` : 'Sign In / Sign Up'}
               aria-label="Profile"
             >
               <svg
-                className={`w-4 h-4 ${isRoyalHome ? 'text-amber-300' : user ? 'text-gray-500' : 'text-[#1B3150]'}`}
+                className="w-4 h-4 text-amber-300"
                 fill={user ? 'currentColor' : 'none'}
                 stroke={user ? 'none' : 'currentColor'}
                 strokeWidth={user ? 0 : 1.5}
@@ -264,6 +328,7 @@ const AppHeader = () => {
                 <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
               </svg>
             </button>
+          </div>
           </div>
         </div>
       </div>
@@ -275,9 +340,9 @@ const AppHeader = () => {
             onClick={() => setIsMenuOpen(false)}
             aria-label="Close menu overlay"
           />
-          <aside className="relative h-full w-[86%] max-w-[360px] sm:w-[70%] sm:max-w-[380px] md:w-[420px] md:max-w-none bg-white shadow-[6px_0_24px_rgba(0,0,0,0.2)] border-r-2 border-gray-300">
+          <aside className="relative h-full w-[86%] max-w-[360px] sm:w-[70%] sm:max-w-[380px] md:w-[420px] md:max-w-none bg-[#0d1017] text-white shadow-[6px_0_28px_rgba(0,0,0,0.75)] border-r border-white/10">
             {/* User Profile Section */}
-            <div className="px-5 sm:px-6 pt-6 pb-5 border-b-2 border-gray-300 bg-gradient-to-b from-gray-50 to-white">
+            <div className="px-5 sm:px-6 pt-6 pb-5 border-b border-white/10 bg-[#121722]">
               <div className="flex items-start justify-between gap-3">
                 <button
                   type="button"
@@ -290,19 +355,19 @@ const AppHeader = () => {
                 >
                   {/* Avatar */}
                   <div className="relative shrink-0">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-gray-500 to-[#1B3150] border-2 border-gray-400 flex items-center justify-center text-white text-xl sm:text-2xl font-bold shadow-lg">
+                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 border-2 border-amber-300/60 flex items-center justify-center text-slate-950 text-xl sm:text-2xl font-black shadow-lg">
                       {avatarInitial}
                     </div>
                     {user && (
-                      <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-green-500 rounded-full border-2 border-white"></div>
+                      <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 bg-emerald-400 rounded-full border-2 border-[#121722]"></div>
                     )}
                   </div>
                   
                   {/* User Info */}
                   <div className="flex-1 min-w-0">
-                    <div className="text-base sm:text-lg font-bold text-gray-800 truncate">{displayName}</div>
-                    <div className="text-xs sm:text-sm text-gray-600 mt-0.5 truncate">{displayPhone}</div>
-                    <div className="text-xs sm:text-sm text-gray-500 mt-0.5">{sinceText}</div>
+                    <div className="text-base sm:text-lg font-bold text-white truncate">{displayName}</div>
+                    <div className="text-xs sm:text-sm text-slate-300 mt-0.5 truncate">{displayPhone}</div>
+                    <div className="text-xs sm:text-sm text-slate-400 mt-0.5">{sinceText}</div>
                   </div>
                 </button>
                 
@@ -310,7 +375,7 @@ const AppHeader = () => {
                 <button
                   type="button"
                   onClick={() => setIsMenuOpen(false)}
-                  className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-gray-50 border-2 border-gray-300 flex items-center justify-center text-gray-500 hover:text-[#1B3150] hover:bg-gray-100 hover:border-gray-400 active:scale-95 transition-all duration-200 shrink-0"
+                  className="!min-h-0 w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#151b28] border border-white/15 flex items-center justify-center text-slate-300 hover:text-amber-300 hover:border-amber-400/50 active:scale-95 transition-all duration-200 shrink-0"
                   aria-label="Close menu"
                 >
                   <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
@@ -336,24 +401,24 @@ const AppHeader = () => {
                       navigate(item.path);
                     }
                   }}
-                  className="group w-full bg-white rounded-xl sm:rounded-2xl px-4 py-3.5 sm:py-4 flex items-center gap-4 border-2 border-gray-300 hover:border-[#1B3150] hover:bg-gray-50 hover:shadow-lg active:scale-[0.98] transition-all duration-200"
+                  className="group w-full bg-[#121722] rounded-xl sm:rounded-2xl px-4 py-3.5 sm:py-4 flex items-center gap-4 border border-white/[0.08] hover:border-amber-400/50 hover:bg-[#171e2d] active:scale-[0.98] transition-all duration-200"
                 >
                   {/* Icon Container */}
-                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-gray-50 border-2 border-gray-300 flex items-center justify-center shrink-0 group-hover:border-[#1B3150] group-hover:bg-gray-100 group-hover:shadow-md transition-all duration-200">
+                  <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-[#0b0e14] border border-white/10 flex items-center justify-center shrink-0 text-amber-400 group-hover:border-amber-400/40 transition-all duration-200">
                     {item.label === 'Top Winners' ? (
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769797561/podium_swqjij.png"
                         alt={item.label}
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Telegram Channel' ? (
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769797952/telegram_yw9hf1.png"
                         alt="Telegram"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'My Bets' ? (
-                      <svg className="w-6 h-6 sm:w-7 sm:h-7 text-gray-800" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <svg className="w-6 h-6 sm:w-7 sm:h-7 text-amber-400" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M4.5 7.5A1.5 1.5 0 016 6h12a1.5 1.5 0 011.5 1.5V9a1.5 1.5 0 010 3 1.5 1.5 0 010 3v1.5A1.5 1.5 0 0118 18H6a1.5 1.5 0 01-1.5-1.5V15a1.5 1.5 0 010-3 1.5 1.5 0 010-3V7.5z" />
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 9.75h6M9 14.25h3.75" />
                       </svg>
@@ -361,10 +426,10 @@ const AppHeader = () => {
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769777283/bank_il6uwi.png"
                         alt="Bank"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Funds' ? (
-                      <svg className="w-6 h-6 sm:w-7 sm:h-7 text-gray-800" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <svg className="w-6 h-6 sm:w-7 sm:h-7 text-amber-400" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                         <circle cx="12" cy="12" r="9" />
                         <path strokeLinecap="round" strokeLinejoin="round" d="M9 8.5h6M9 11h5.25M9.75 8.5c2.4 0 3.75 1.2 3.75 3 0 1.9-1.55 3.2-3.9 3.2h-.6L13.5 18" />
                       </svg>
@@ -372,28 +437,28 @@ const AppHeader = () => {
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769798359/notification_1_pflwit.png"
                         alt="Notification"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Game Chart' ? (
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769798462/start_eotpxc.png"
                         alt="Game Chart"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Game Rate' ? (
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769798548/stars_v1jfzk.png"
                         alt="Game Rate"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Time Table' ? (
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769798627/schedule_frf8zc.png"
                         alt="Time Table"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Help Desk' ? (
-                      <svg className="w-6 h-6 sm:w-7 sm:h-7 text-gray-800" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
+                      <svg className="w-6 h-6 sm:w-7 sm:h-7 text-amber-400" fill="none" stroke="currentColor" strokeWidth="1.8" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M8.625 9.75h6.75M8.625 13.5h4.5" />
                         <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 4.5h9A3.75 3.75 0 0120.25 8.25v5.25a3.75 3.75 0 01-3.75 3.75h-4.25l-3.75 2.25v-2.25H7.5a3.75 3.75 0 01-3.75-3.75V8.25A3.75 3.75 0 017.5 4.5z" />
                       </svg>
@@ -401,37 +466,37 @@ const AppHeader = () => {
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769798998/share_a6shgt.png"
                         alt="Share App"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Logout' ? (
                       <img
                         src="https://res.cloudinary.com/dzd47mpdo/image/upload/v1769798997/logout_mttqvy.png"
                         alt="Logout"
-                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0"
+                        className="w-6 h-6 sm:w-7 sm:h-7 object-contain brightness-0 invert"
                       />
                     ) : item.label === 'Download App' ? (
-                      <svg className="w-6 h-6 sm:w-7 sm:h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
+                      <svg className="w-6 h-6 sm:w-7 sm:h-7 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2">
                         <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                       </svg>
                     ) : (
-                      <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 border-gray-400"></div>
+                      <div className="w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 border-amber-400/50"></div>
                     )}
                   </div>
                   
                   {/* Menu Text */}
-                  <span className="text-sm sm:text-base font-semibold text-gray-800 group-hover:text-[#1B3150] transition-colors duration-200 flex-1 text-left">
+                  <span className="text-sm sm:text-base font-semibold text-slate-100 group-hover:text-amber-300 transition-colors duration-200 flex-1 text-left">
                     {item.label}
                   </span>
                   
                   {/* Arrow Indicator */}
-                  <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-500 group-hover:translate-x-1 transition-all duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
+                  <svg className="w-5 h-5 text-slate-500 group-hover:text-amber-400 group-hover:translate-x-1 transition-all duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="2.5">
                     <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
                   </svg>
                 </button>
               ))}
               
               {/* Version Footer */}
-              <div className="text-center text-xs text-gray-500 pt-4 pb-2">Version: 1.0.0</div>
+              <div className="text-center text-xs text-slate-500 pt-4 pb-2">Version: 1.0.0</div>
             </div>
           </aside>
         </div>

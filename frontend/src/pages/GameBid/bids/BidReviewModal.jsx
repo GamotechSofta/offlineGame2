@@ -134,7 +134,7 @@ const BidReviewModal = ({
       {/* Modal */}
       <div className="relative w-full max-w-md sm:max-w-lg">
         {stage === 'success' ? (
-          <div className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] overflow-hidden border-2 border-gray-300">
+          <div className="bg-[#121722] rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75)] overflow-hidden border border-white/15">
             <style>{`
               @keyframes successPop {
                 0% { transform: scale(0.6); opacity: 0; }
@@ -154,13 +154,13 @@ const BidReviewModal = ({
               }
             `}</style>
             <div className="p-7 sm:p-8 flex flex-col items-center">
-              <div className="success-pop w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-green-500 flex items-center justify-center shadow-[0_10px_25px_rgba(34,197,94,0.35)]">
-                <svg className="w-10 h-10 sm:w-12 sm:h-12 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="3">
+              <div className="success-pop w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-emerald-500 flex items-center justify-center shadow-[0_10px_25px_rgba(16,185,129,0.35)]">
+                <svg className="w-10 h-10 sm:w-12 sm:h-12 text-slate-950" fill="none" stroke="currentColor" viewBox="0 0 24 24" strokeWidth="3">
                   <path className="success-check-path" strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
               <div className="mt-6 text-center">
-                <div className="text-green-600 font-semibold text-base sm:text-lg">
+                <div className="text-emerald-400 font-semibold text-base sm:text-lg">
                   Your bet was placed successfully
                 </div>
               </div>
@@ -172,7 +172,7 @@ const BidReviewModal = ({
                   setStage('review');
                   handleClose();
                 }}
-                className="w-full bg-[#1B3150] text-white font-bold py-3.5 rounded-lg shadow-md active:scale-[0.99] transition-transform hover:bg-[#152842]"
+                className="w-full bg-amber-500 text-slate-950 font-bold py-3.5 rounded-lg shadow-md active:scale-[0.99] transition-transform hover:bg-amber-400"
               >
                 OK
               </button>
@@ -180,31 +180,31 @@ const BidReviewModal = ({
           </div>
         ) : (
           <div
-            className="bg-white rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.15)] overflow-hidden border-2 border-gray-300 max-h-[calc(100dvh-8px)] sm:max-h-[calc(100dvh-32px)] flex flex-col"
+            className="bg-[#121722] rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.75)] overflow-hidden border border-white/15 max-h-[calc(100dvh-8px)] sm:max-h-[calc(100dvh-32px)] flex flex-col text-white"
           >
             {/* Title bar */}
-            <div className="bg-[#1B3150] text-white px-3 sm:px-4 py-2.5 text-center text-[13px] sm:text-base font-semibold shrink-0 border-b-2 border-[#1B3150]">
+            <div className="bg-[#0b0e14] text-amber-400 px-3 sm:px-4 py-2.5 text-center text-[13px] sm:text-base font-bold shrink-0 border-b border-white/10">
               {formatDateTitle(marketTitle, dateText)}
             </div>
 
             {/* Scrollable content */}
             <div className="flex-1 flex flex-col min-h-0 overflow-y-auto overscroll-contain ios-scroll-touch">
               <div className="px-2.5 sm:px-4 pt-2.5 sm:pt-4">
-                <div className="rounded-xl border-2 border-gray-300 bg-gray-50 px-3 py-1.5 text-[10px] sm:text-sm font-semibold text-[#1B3150]">
+                <div className="rounded-xl border border-white/10 bg-[#0b0e14] px-3 py-1.5 text-[10px] sm:text-sm font-semibold text-amber-400">
                   Bet Entries ({rows.length})
                 </div>
                 <div className="mt-2 sm:mt-3 space-y-2 sm:space-y-3">
                   {rows.map((r) => (
-                    <div key={r.id} className="bg-gray-50 rounded-xl px-2.5 sm:px-4 py-2.5 border-2 border-gray-300">
-                      <div className="grid grid-cols-3 gap-2 text-[9px] sm:text-xs font-semibold text-gray-500 mb-1">
+                    <div key={r.id} className="bg-[#0b0e14] rounded-xl px-2.5 sm:px-4 py-2.5 border border-white/10">
+                      <div className="grid grid-cols-3 gap-2 text-[9px] sm:text-xs font-semibold text-slate-400 mb-1">
                         <div>{labelKey}</div>
                         <div className="text-center">Points</div>
                         <div className="text-right">Type</div>
                       </div>
-                      <div className="grid grid-cols-3 gap-2 items-center text-[12px] sm:text-base font-semibold text-gray-800">
+                      <div className="grid grid-cols-3 gap-2 items-center text-[12px] sm:text-base font-semibold text-white">
                         <div className="truncate">{renderBetNumber(r.displayNumber ?? r.number)}</div>
-                        <div className="text-center text-[#1B3150]">{r.points}</div>
-                        <div className="text-right font-medium text-gray-600 uppercase truncate">{r.type}</div>
+                        <div className="text-center text-amber-400 tabular-nums">{r.points}</div>
+                        <div className="text-right font-medium text-slate-300 uppercase truncate">{r.type}</div>
                       </div>
                     </div>
                   ))}
@@ -213,23 +213,23 @@ const BidReviewModal = ({
 
               {/* Summary */}
               <div className="px-2.5 sm:px-4 pt-2.5 sm:pt-4 shrink-0">
-                <div className="rounded-2xl overflow-hidden border-2 border-gray-300 bg-gray-50">
+                <div className="rounded-2xl overflow-hidden border border-white/10 bg-[#0b0e14]">
                   <div className="grid grid-cols-2">
-                    <div className="p-2.5 sm:p-4 text-left border-r-2 border-b-2 border-gray-300">
-                      <div className="text-gray-600 text-[10px] sm:text-sm">Total Bets</div>
-                      <div className="text-gray-800 font-bold text-sm sm:text-lg leading-tight mt-0.5">{totalBids}</div>
+                    <div className="p-2.5 sm:p-4 text-left border-r border-b border-white/10">
+                      <div className="text-slate-400 text-[10px] sm:text-sm">Total Bets</div>
+                      <div className="text-white font-bold text-sm sm:text-lg leading-tight mt-0.5 tabular-nums">{totalBids}</div>
                     </div>
-                    <div className="p-2.5 sm:p-4 text-left border-b-2 border-gray-300">
-                      <div className="text-gray-600 text-[10px] sm:text-sm">Total Bet Amount</div>
-                      <div className="text-[#1B3150] font-bold text-sm sm:text-lg leading-tight mt-0.5">{amount}</div>
+                    <div className="p-2.5 sm:p-4 text-left border-b border-white/10">
+                      <div className="text-slate-400 text-[10px] sm:text-sm">Total Bet Amount</div>
+                      <div className="text-amber-400 font-bold text-sm sm:text-lg leading-tight mt-0.5 tabular-nums">{amount}</div>
                     </div>
-                    <div className="p-2.5 sm:p-4 text-left border-r-2 border-gray-300">
-                      <div className="text-gray-600 text-[10px] sm:text-sm">Balance Before</div>
-                      <div className="text-gray-800 font-bold text-sm sm:text-lg leading-tight mt-0.5">{formatMoney(before)}</div>
+                    <div className="p-2.5 sm:p-4 text-left border-r border-white/10">
+                      <div className="text-slate-400 text-[10px] sm:text-sm">Balance Before</div>
+                      <div className="text-white font-bold text-sm sm:text-lg leading-tight mt-0.5 tabular-nums">{formatMoney(before)}</div>
                     </div>
                     <div className="p-2.5 sm:p-4 text-left">
-                      <div className="text-gray-600 text-[10px] sm:text-sm">Balance After</div>
-                      <div className={`font-bold text-sm sm:text-lg leading-tight mt-0.5 ${after < 0 ? 'text-red-600' : 'text-gray-800'}`}>{formatMoney(after)}</div>
+                      <div className="text-slate-400 text-[10px] sm:text-sm">Balance After</div>
+                      <div className={`font-bold text-sm sm:text-lg leading-tight mt-0.5 tabular-nums ${after < 0 ? 'text-rose-400' : 'text-emerald-400'}`}>{formatMoney(after)}</div>
                     </div>
                   </div>
                 </div>
@@ -237,41 +237,41 @@ const BidReviewModal = ({
 
               {/* Betting closed / outside window */}
               {!bettingAllowed && bettingMessage && (
-                <div className="mx-2.5 sm:mx-4 mt-2 p-2.5 rounded-xl bg-red-50 border-2 border-red-300 text-red-600 text-xs sm:text-sm shrink-0">
+                <div className="mx-2.5 sm:mx-4 mt-2 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs sm:text-sm shrink-0">
                   {bettingMessage}
                 </div>
               )}
 
               {/* Insufficient balance warning */}
               {insufficientBalance && (
-                <div className="mx-2.5 sm:mx-4 mt-2 p-2.5 rounded-xl bg-amber-50 border-2 border-amber-300 text-amber-700 text-xs sm:text-sm shrink-0">
+                <div className="mx-2.5 sm:mx-4 mt-2 p-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-300 text-xs sm:text-sm shrink-0">
                   Insufficient balance. Required: ₹{amount.toLocaleString('en-IN')}, Available: ₹{before.toLocaleString('en-IN')}. Add funds to place this bet.
                 </div>
               )}
 
               {/* Submit error */}
               {submitError && (
-                <div className="mx-2.5 sm:mx-4 mt-2 p-2.5 rounded-xl bg-red-50 border-2 border-red-300 text-red-600 text-xs sm:text-sm shrink-0">
+                <div className="mx-2.5 sm:mx-4 mt-2 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300 text-xs sm:text-sm shrink-0">
                   {submitError}
                 </div>
               )}
 
               {/* Note */}
-              <div className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 pb-2.5 sm:pb-3 text-center text-red-600 font-semibold text-[11px] sm:text-sm shrink-0">
+              <div className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 pb-2.5 sm:pb-3 text-center text-rose-400 font-semibold text-[11px] sm:text-sm shrink-0">
                 *Note: Bet once placed cannot be cancelled*
               </div>
             </div>
 
             {/* Actions */}
             <div
-              className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 grid grid-cols-2 gap-2.5 sm:gap-3 bg-white shrink-0 border-t-2 border-gray-300 sticky bottom-0"
+              className="px-2.5 sm:px-4 pt-2.5 sm:pt-3 grid grid-cols-2 gap-2.5 sm:gap-3 bg-[#121722] shrink-0 border-t border-white/10 sticky bottom-0"
               style={{ paddingBottom: 'calc(0.6rem + env(safe-area-inset-bottom, 0px))' }}
             >
               <button
                 type="button"
                 onClick={handleClose}
                 disabled={submitting}
-                className="bg-white border-2 border-gray-300 text-gray-700 font-bold text-sm sm:text-base py-2.5 sm:py-3 rounded-xl sm:rounded-2xl shadow-md active:scale-[0.99] transition-transform hover:border-gray-400 hover:bg-gray-50 disabled:opacity-50"
+                className="bg-[#0b0e14] border border-white/15 text-slate-300 font-bold text-sm sm:text-base py-2.5 sm:py-3 rounded-xl sm:rounded-2xl shadow-md active:scale-[0.99] transition hover:border-white/30 hover:text-white disabled:opacity-50"
               >
                 Cancel
               </button>
@@ -279,11 +279,11 @@ const BidReviewModal = ({
                 type="button"
                 onClick={handleSubmitClick}
                 disabled={submitting || cannotSubmit}
-                className="bg-[#1B3150] text-white font-bold text-sm sm:text-base py-2.5 sm:py-3 rounded-xl sm:rounded-2xl shadow-md active:scale-[0.99] transition-transform hover:bg-[#152842] disabled:opacity-50 flex items-center justify-center gap-2"
+                className="bg-amber-500 text-slate-950 font-bold text-sm sm:text-base py-2.5 sm:py-3 rounded-xl sm:rounded-2xl shadow-md active:scale-[0.99] transition hover:bg-amber-400 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {submitting ? (
                   <>
-                    <span className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                    <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
                     Placing...
                   </>
                 ) : (

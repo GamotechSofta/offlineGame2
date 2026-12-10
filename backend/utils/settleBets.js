@@ -160,6 +160,19 @@ function getTodayMidnight() {
     return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
 }
 
+/** Atomically claim a pending bet before paying winnings so concurrent declares never double-pay. */
+async function settlePendingBetAtomic(betId, won, payout, userId, description, metadata) {
+    const claimed = await Bet.findOneAndUpdate(
+        { _id: betId, status: 'pending' },
+        { $set: { status: won ? 'won' : 'lost', payout } },
+        { new: true }
+    );
+    if (claimed && won && payout > 0) {
+        await payWinnings(userId, payout, description, betId, metadata);
+    }
+    return claimed;
+}
+
 /** Credit winnings to the player's wallet. */
 async function payWinnings(userId, payout, description, referenceId) {
     if (!payout || payout <= 0) return 0;
@@ -272,94 +285,46 @@ export async function settleOpening(marketId, openingNumber) {
         if (type === 'single' && /^[0-9]$/.test(num)) {
             const won = openDigit != null && num === openDigit;
             const payout = won ? amount * getRateForKey(rates, 'single') : 0;
-            await Bet.updateOne(
-                { _id: bet._id },
-                { status: won ? 'won' : 'lost', payout }
-            );
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Single ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Single ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         } else if (type === 'odd-even' && (num === 'odd' || num === 'even')) {
             const digit = openDigit != null ? Number(openDigit) : null;
             const isOddDigit = digit != null && digit % 2 === 1;
             const won = digit != null && ((num === 'odd' && isOddDigit) || (num === 'even' && !isOddDigit));
             const payout = won ? amount * getRateForKey(rates, 'oddEven') : 0;
-            await Bet.updateOne(
-                { _id: bet._id },
-                { status: won ? 'won' : 'lost', payout }
-            );
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Odd Even ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Odd Even ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         } else if (isSpCommonLikeBetType(type)) {
             const n3 = normalizeThreeDigitPanna(num);
             const label = spCommonLikeWinLabel(type);
             if (n3 && isSpCommon(n3)) {
                 const won = open3 === n3;
                 const payout = won ? amount * getRateForKey(rates, 'singlePatti') : 0;
-                await Bet.updateOne(
-                    { _id: bet._id },
-                    { status: won ? 'won' : 'lost', payout }
-                );
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (${label} ${n3})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (${label} ${n3})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             } else if (type === 'cp-common' && n3 && isValidDoublePana(n3)) {
                 const won = open3 === n3;
                 const payout = won ? amount * getRateForKey(rates, 'doublePatti') : 0;
-                await Bet.updateOne(
-                    { _id: bet._id },
-                    { status: won ? 'won' : 'lost', payout }
-                );
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (${label} ${n3})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (${label} ${n3})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             } else if (/^[0-9]$/.test(num)) {
                 const won = openDigit != null && num === openDigit;
                 const payout = won ? amount * getRateForKey(rates, 'single') : 0;
-                await Bet.updateOne(
-                    { _id: bet._id },
-                    { status: won ? 'won' : 'lost', payout }
-                );
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (${label} ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (${label} ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             }
         } else if (type === 'dp-common') {
             const n3 = normalizeThreeDigitPanna(num);
             if (n3 && isValidDoublePana(n3)) {
                 const won = open3 === n3;
                 const payout = won ? amount * getRateForKey(rates, 'doublePatti') : 0;
-                await Bet.updateOne(
-                    { _id: bet._id },
-                    { status: won ? 'won' : 'lost', payout }
-                );
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (DP Common ${n3})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (DP Common ${n3})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             } else if (/^[0-9]$/.test(num)) {
                 const won = openDigit != null && num === openDigit;
                 const payout = won ? amount * getRateForKey(rates, 'doublePatti') : 0;
-                await Bet.updateOne(
-                    { _id: bet._id },
-                    { status: won ? 'won' : 'lost', payout }
-                );
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (DP Common ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (DP Common ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             }
         } else if (isPannaLike(type) && /^[0-9]{3}$/.test(num)) {
             const won = num === open3;
             const pannaType = getPannaType(open3);
             const rateKey = pannaType || 'singlePatti';
             const payout = won ? amount * getRateForKey(rates, rateKey) : 0;
-            await Bet.updateOne(
-                { _id: bet._id },
-                { status: won ? 'won' : 'lost', payout }
-            );
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Panna ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Panna ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         } else if (type === 'half-sangam') {
             // Correct Half Sangam is cross-side and needs close-side data.
             // So do NOT settle on opening declaration; keep pending for settleClosing().
@@ -420,10 +385,7 @@ export async function settleClosing(marketId, closingNumber) {
         if (type === 'single' && (bet.betOn || '').toString().toLowerCase() === 'close' && /^[0-9]$/.test(num)) {
             const won = num === lastDigitClose;
             const payout = won ? amount * getRateForKey(rates, 'single') : 0;
-            await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Single ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Single ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         }
         // CLOSE-session Odd Even (settles on closing digit)
         else if (type === 'odd-even' && (bet.betOn || '').toString().toLowerCase() === 'close' && (num === 'odd' || num === 'even')) {
@@ -431,10 +393,7 @@ export async function settleClosing(marketId, closingNumber) {
             const isOddDigit = digit != null && digit % 2 === 1;
             const won = digit != null && ((num === 'odd' && isOddDigit) || (num === 'even' && !isOddDigit));
             const payout = won ? amount * getRateForKey(rates, 'oddEven') : 0;
-            await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Odd Even ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Odd Even ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         }
         // CLOSE-session SP / CP Common: 3-digit = exact close panna; 1-digit = legacy close ank
         else if (isSpCommonLikeBetType(type) && (bet.betOn || '').toString().toLowerCase() === 'close') {
@@ -443,24 +402,15 @@ export async function settleClosing(marketId, closingNumber) {
             if (n3 && isSpCommon(n3)) {
                 const won = n3 === close3;
                 const payout = won ? amount * getRateForKey(rates, 'singlePatti') : 0;
-                await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (${label} ${n3})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (${label} ${n3})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             } else if (type === 'cp-common' && n3 && isValidDoublePana(n3)) {
                 const won = n3 === close3;
                 const payout = won ? amount * getRateForKey(rates, 'doublePatti') : 0;
-                await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (${label} ${n3})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (${label} ${n3})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             } else if (/^[0-9]$/.test(num)) {
                 const won = num === lastDigitClose;
                 const payout = won ? amount * getRateForKey(rates, 'single') : 0;
-                await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (${label} ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (${label} ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             }
         }
         // CLOSE-session DP Common: 3-digit = exact close panna; 1-digit = legacy close ank
@@ -469,17 +419,11 @@ export async function settleClosing(marketId, closingNumber) {
             if (n3 && isValidDoublePana(n3)) {
                 const won = n3 === close3;
                 const payout = won ? amount * getRateForKey(rates, 'doublePatti') : 0;
-                await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (DP Common ${n3})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (DP Common ${n3})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             } else if (/^[0-9]$/.test(num)) {
                 const won = num === lastDigitClose;
                 const payout = won ? amount * getRateForKey(rates, 'doublePatti') : 0;
-                await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-                if (won && payout > 0) {
-                    await payWinnings(bet.userId, payout, `Win – ${market.marketName} (DP Common ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-                }
+                await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (DP Common ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
             }
         }
         // CLOSE-session Patti/Panna (settles on closing patti); sp-motor same as panna
@@ -488,22 +432,13 @@ export async function settleClosing(marketId, closingNumber) {
             const pannaType = getPannaType(close3);
             const rateKey = pannaType || 'singlePatti';
             const payout = won ? amount * getRateForKey(rates, rateKey) : 0;
-            await Bet.updateOne({ _id: bet._id }, { status: won ? 'won' : 'lost', payout });
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Panna ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Panna ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         }
         else if (type === 'jodi' && /^[0-9]{2}$/.test(num)) {
             const expectedJodi = (lastDigitOpen != null && lastDigitClose != null) ? (lastDigitOpen + lastDigitClose) : null;
             const won = expectedJodi != null && num === expectedJodi;
             const payout = won ? amount * getRateForKey(rates, 'jodi') : 0;
-            await Bet.updateOne(
-                { _id: bet._id },
-                { status: won ? 'won' : 'lost', payout }
-            );
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Jodi ${num})`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Jodi ${num})`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         } else if (type === 'half-sangam') {
             // Correct cross-side Half Sangam settlement:
             // 1) Open Half Sangam  -> Open Pana + Close Ank  (PPP-D)
@@ -513,13 +448,7 @@ export async function settleClosing(marketId, closingNumber) {
             if (!canEvaluateHalfSangam(num, parsedResult)) continue;
             const won = isWinningHalfSangam(num, parsedResult);
             const payout = won ? amount * getRateForKey(rates, 'halfSangam') : 0;
-            await Bet.updateOne(
-                { _id: bet._id },
-                { status: won ? 'won' : 'lost', payout }
-            );
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Half Sangam)`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Half Sangam)`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         } else if (type === 'full-sangam') {
             const parts = num.split('-');
             const betOpen3 = parts[0]?.trim() || '';
@@ -527,13 +456,7 @@ export async function settleClosing(marketId, closingNumber) {
             const won = /^[0-9]{3}$/.test(betOpen3) && /^[0-9]{3}$/.test(betClose3) &&
                 betOpen3 === open3 && betClose3 === close3;
             const payout = won ? amount * getRateForKey(rates, 'fullSangam') : 0;
-            await Bet.updateOne(
-                { _id: bet._id },
-                { status: won ? 'won' : 'lost', payout }
-            );
-            if (won && payout > 0) {
-                await payWinnings(bet.userId, payout, `Win – ${market.marketName} (Full Sangam)`, bet._id, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
-            }
+            await settlePendingBetAtomic(bet._id, won, payout, bet.userId, `Win – ${market.marketName} (Full Sangam)`, { placedByBookie: bet.placedByBookie, placedByBookieId: bet.placedByBookieId });
         }
     }
 }

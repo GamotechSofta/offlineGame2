@@ -17,7 +17,7 @@ import CommissionPayment from '../models/commission/commissionPayment.js';
 import { SP_COMMON_LIST } from '../config/spCommonList.js';
 import { DP_COMMON_LIST } from '../config/dpCommonList.js';
 import { logActivity, getClientIp } from '../utils/activityLogger.js';
-import { signAdminToken } from '../utils/adminJwt.js';
+import { signAdminToken, verifyAdminToken } from '../utils/adminJwt.js';
 import { invalidateAdminReadCaches } from '../services/cacheInvalidationService.js';
 import { canAccessBookieManagement, isSuperAdmin } from '../utils/adminTabAccess.js';
 import { getBookieHierarchySummary, getBookieHierarchyUserIds } from '../utils/bookieFilter.js';
@@ -118,6 +118,27 @@ export const adminLogin = async (req, res) => {
  */
 export const createAdmin = async (req, res) => {
     try {
+        const superAdminExists = await Admin.exists({ role: 'super_admin' });
+        if (superAdminExists) {
+            const authHeader = req.headers.authorization;
+            const bearerToken = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+            let authorizedCreator = null;
+            if (bearerToken) {
+                try {
+                    const payload = verifyAdminToken(bearerToken);
+                    authorizedCreator = await Admin.findById(payload?.id).select('role status').lean();
+                } catch {
+                    authorizedCreator = null;
+                }
+            }
+            if (!authorizedCreator || authorizedCreator.status !== 'active' || authorizedCreator.role !== 'super_admin') {
+                return res.status(403).json({
+                    success: false,
+                    message: 'Super admin already exists. Super admin authentication required.',
+                });
+            }
+        }
+
         const { username, password } = req.body;
         
         if (!username || !password) {

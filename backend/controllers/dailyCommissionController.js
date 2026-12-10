@@ -68,12 +68,24 @@ const runCommissionEngineSettlement = async ({ rootOperatorId, body, actor }) =>
  */
 export const calculateDailyCommission = async (req, res) => {
     try {
+        if (req.admin?.role !== 'super_admin') {
+            return res.status(403).json({
+                success: false,
+                message: 'Super admin access required',
+            });
+        }
         const { date } = req.body;
         
         // Default to yesterday if no date provided
         let targetDate;
         if (date) {
             targetDate = new Date(date);
+            if (Number.isNaN(targetDate.getTime())) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid date format',
+                });
+            }
             targetDate.setHours(0, 0, 0, 0);
         } else {
             // Yesterday at midnight IST
@@ -584,7 +596,7 @@ export const recordBookieCommissionPayment = async (req, res) => {
             _id: bookieId,
             role: { $in: ['bookie', 'super_bookie'] },
         })
-            .select('_id commissionPercentage role')
+            .select('_id username commissionPercentage role')
             .lean();
         if (!bookie) {
             return res.status(404).json({

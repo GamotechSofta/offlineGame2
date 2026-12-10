@@ -4,7 +4,7 @@ import QuizSlotPick from '../models/quiz/QuizSlotPick.js';
 import QuizSlotSeed from '../models/quiz/QuizSlotSeed.js';
 import QuizBet from '../models/quiz/QuizBet.js';
 import User from '../models/user/user.js';
-import { Wallet } from '../models/wallet/wallet.js';
+import { Wallet, WalletTransaction } from '../models/wallet/wallet.js';
 import { getCachedSlotContext } from '../services/quizCacheService.js';
 import {
   SLOT_MINUTES,
@@ -24,7 +24,7 @@ import { evaluate3DBetAgainstResult, resolve3DPayoutMultiplier } from '../servic
 import { getBetOwnerKey } from '../utils/betOwnerKey.js';
 import { ensure3DQuizQuestionBank } from '../services/quizQuestionBankService.js';
 import { getQuizTimingSettingsSnapshot } from '../services/quizTimingSettingsService.js';
-import { ensureDeclaredResultsSnapshots, isSlotDeclared } from '../services/quizDeclarationService.js';
+import { ensureDeclaredResultsSnapshots, isAutoDeclareBlocked, isSlotDeclared } from '../services/quizDeclarationService.js';
 import { invalidateAdminReadCaches } from '../services/cacheInvalidationService.js';
 import { notifyPlayerWalletBalance } from '../utils/playerWalletNotify.js';
 
@@ -651,13 +651,15 @@ export const getMyQuizBets = async (req, res) => {
       if (endedPendingSlotStarts.length) {
         await Promise.allSettled(
           endedPendingSlotStarts.map(async (slotStartIso) => {
-            // eslint-disable-next-line no-await-in-loop
             const declared = await isSlotDeclared(slotStartIso, gameMode);
             if (declared) {
               await settleQuizBetsForSlot(slotStartIso, gameMode);
               return;
             }
-            await settleQuizBetsForSlot(slotStartIso, gameMode, { skipDeclaredCheck: true });
+            const autoDeclareBlocked = await isAutoDeclareBlocked(slotStartIso, gameMode);
+            if (!autoDeclareBlocked) {
+              await settleQuizBetsForSlot(slotStartIso, gameMode, { skipDeclaredCheck: true });
+            }
           }),
         );
       }
@@ -699,7 +701,6 @@ export const getMyQuizBets = async (req, res) => {
             const ratesMap = await getRatesMap();
 
             let totalExtraCredit = 0;
-            const bulk = [];
             for (const b of ended) {
               if (String(b.status || '').toLowerCase() === 'cancelled') continue;
               const hp = pickMap.get(`${b.slotStartIso}|${b.quizId}`);
@@ -712,29 +713,34 @@ export const getMyQuizBets = async (req, res) => {
               const existingPayout = Number(b.winPayout || 0);
               const existingStatus = String(b.status || '').toLowerCase();
 
-              // Apply only safe upgrades (never claw back user payouts).
+              // Apply only safe upgrades atomically (prevent double-credit on concurrent polls).
               if (expectedStatus === 'win' && (existingStatus !== 'win' || expectedPayout > existingPayout)) {
                 const delta = Math.max(0, expectedPayout - existingPayout);
-                if (delta > 0) totalExtraCredit += delta;
-                bulk.push({
-                  updateOne: {
-                    filter: { _id: b._id },
-                    update: { $set: { status: 'win', winPayout: expectedPayout } },
-                  },
-                });
+                // eslint-disable-next-line no-await-in-loop
+                const casRes = await QuizBet.updateOne(
+                  { _id: b._id, status: b.status, winPayout: b.winPayout },
+                  { $set: { status: 'win', winPayout: expectedPayout } },
+                );
+                if (casRes.modifiedCount === 1 && delta > 0) {
+                  totalExtraCredit += delta;
+                }
               }
             }
 
-            if (bulk.length) {
-              await QuizBet.bulkWrite(bulk, { ordered: false });
-              if (totalExtraCredit > 0) {
-                await Wallet.findOneAndUpdate(
-                  { userId: uid },
-                  { $inc: { balance: totalExtraCredit } },
-                  { upsert: true },
-                );
-                notifyPlayerWalletBalance(userId, 'quiz_3d_reconcile_credit').catch(() => {});
-              }
+            if (totalExtraCredit > 0) {
+              await Wallet.findOneAndUpdate(
+                { userId: uid },
+                { $inc: { balance: totalExtraCredit } },
+                { upsert: true },
+              );
+              await WalletTransaction.create({
+                userId: uid,
+                type: 'credit',
+                amount: totalExtraCredit,
+                description: '3D lottery payout reconciliation credit',
+                referenceId: `3d-reconcile-${String(uid)}-${Date.now()}`,
+              });
+              notifyPlayerWalletBalance(userId, 'quiz_3d_reconcile_credit').catch(() => {});
             }
           }
         }

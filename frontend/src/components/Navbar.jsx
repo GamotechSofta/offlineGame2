@@ -28,7 +28,9 @@ const Navbar = () => {
   const handleLogout = async () => {
     try {
       await fetch(`${API_BASE_URL}/users/logout`, { method: 'POST', credentials: 'include' });
-    } catch (_) {}
+    } catch {
+      // ignore logout request failure
+    }
     clearCurrentUser();
     setUser(null);
     navigate('/login', { replace: true });
@@ -68,14 +70,13 @@ const Navbar = () => {
           </svg>
         </Link>
         
-        {/* Logo Text - Clickable to home */}
-        <Link to="/" className="flex items-center cursor-pointer">
-          <span className="text-base sm:text-xl md:text-2xl font-bold text-[#1B3150] underline decoration-[#1B3150] decoration-2 underline-offset-2">
-            RATAN
-          </span>
-          <span className="text-base sm:text-xl md:text-2xl font-bold text-[#1B3150] underline decoration-[#1B3150] decoration-2 underline-offset-2 ml-0.5 sm:ml-1">
-            365
-          </span>
+        {/* Brand Logo - Clickable to home */}
+        <Link to="/" className="flex items-center cursor-pointer shrink-0">
+          <img
+            src="/images/shreebalaji-logo.PNG"
+            alt="Shree Balaji"
+            className="!h-8 sm:!h-10 !w-auto !max-w-[220px] object-contain"
+          />
         </Link>
       </div>
 

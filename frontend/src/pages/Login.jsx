@@ -195,16 +195,16 @@ const Login = () => {
   };
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-gray-50 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="relative min-h-screen overflow-hidden bg-[#0d1017] text-white px-4 py-8 sm:px-6 lg:px-8">
       <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-md items-center">
-        <div className="relative w-full rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="relative w-full rounded-2xl border border-white/10 bg-[#121722] p-6 shadow-2xl sm:p-8">
           <div className="mb-6">
-            <h1 className="text-2xl font-bold text-[#1B3150] sm:text-3xl">Sign In</h1>
-            <p className="mt-1 text-sm text-gray-600">Access your account to continue.</p>
+            <h1 className="text-2xl font-bold text-white sm:text-3xl">Sign In</h1>
+            <p className="mt-1 text-sm text-slate-400">Access your account to continue.</p>
           </div>
 
           {error && (
-            <div className="mb-4 flex items-start gap-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700">
+            <div className="mb-4 flex items-start gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">
               <svg className="mt-0.5 h-4 w-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
@@ -214,12 +214,12 @@ const Login = () => {
 
           <form id="player-login-form" onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                Phone Number <span className="text-[#1B3150]">*</span>
+              <label className="mb-1.5 block text-sm font-medium text-slate-300">
+                Phone Number <span className="text-amber-400">*</span>
               </label>
               <div className="relative">
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 1.13a11.042 11.042 0 005.516 5.516l1.13-2.257a1 1 0 011.21-.502l4.493 1.498a1 1 0 01.684.949V19a2 2 0 01-2 2h-1C9.716 21 3 14.284 3 6V5z" />
                   </svg>
                 </div>
@@ -229,7 +229,7 @@ const Login = () => {
                   value={formData.phone}
                   onChange={handleChange}
                   maxLength="10"
-                  className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-3 text-sm text-gray-900 placeholder-gray-400 focus:border-[#1B3150] focus:outline-none focus:ring-2 focus:ring-[#1B3150]/20"
+                  className="w-full rounded-lg border border-white/10 bg-[#0b0e14] py-2.5 pl-10 pr-3 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
                   placeholder="10-digit phone number"
                   required
                 />
@@ -237,12 +237,12 @@ const Login = () => {
             </div>
 
             <div>
-              <label className="mb-1.5 block text-sm font-medium text-gray-700">
-                Password <span className="text-[#1B3150]">*</span>
+              <label className="mb-1.5 block text-sm font-medium text-slate-300">
+                Password <span className="text-amber-400">*</span>
               </label>
               <div className="relative">
                 <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3">
-                  <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                   </svg>
                 </div>
@@ -251,14 +251,14 @@ const Login = () => {
                   name="password"
                   value={formData.password}
                   onChange={handleChange}
-                  className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pl-10 pr-10 text-sm text-gray-900 placeholder-gray-400 focus:border-[#1B3150] focus:outline-none focus:ring-2 focus:ring-[#1B3150]/20"
+                  className="w-full rounded-lg border border-white/10 bg-[#0b0e14] py-2.5 pl-10 pr-10 text-sm text-white placeholder-slate-500 focus:border-amber-400 focus:outline-none focus:ring-2 focus:ring-amber-400/20"
                   placeholder="Enter your password"
                   required
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-500 hover:text-[#1B3150]"
+                  className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-amber-300"
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                 >
                   {showPassword ? <FaEyeSlash className="h-5 w-5" /> : <FaEye className="h-5 w-5" />}
@@ -272,12 +272,12 @@ const Login = () => {
                   type="checkbox"
                   checked={isAbove18}
                   onChange={(e) => setIsAbove18(e.target.checked)}
-                  className="mt-1 h-4 w-4 rounded border-gray-300 text-[#1B3150] focus:ring-[#1B3150]"
+                  className="mt-1 h-4 w-4 rounded border-white/20 bg-[#0b0e14] accent-amber-500 text-amber-500 focus:ring-amber-400"
                 />
-                <span className="text-xs leading-5 text-gray-600">
+                <span className="text-xs leading-5 text-slate-400">
                   I confirm that I am above 18 years of age and agree to the{' '}
-                  <span className="text-[#1B3150] underline">Terms of Use</span> and{' '}
-                  <span className="text-[#1B3150] underline">Privacy Policy</span>.
+                  <span className="text-amber-400 underline">Terms of Use</span> and{' '}
+                  <span className="text-amber-400 underline">Privacy Policy</span>.
                 </span>
               </label>
             </div>
@@ -285,7 +285,7 @@ const Login = () => {
             <button
               type="submit"
               disabled={loading || !isAbove18}
-              className="w-full rounded-lg bg-[#1B3150] py-2.5 text-sm font-semibold text-white transition hover:bg-[#152842] disabled:cursor-not-allowed disabled:opacity-60"
+              className="w-full rounded-lg bg-amber-500 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {loading ? (
                 <span className="flex items-center justify-center gap-2">
@@ -302,21 +302,21 @@ const Login = () => {
           </form>
 
           {deviceLimit && (
-            <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-gray-900">
+            <div className="mt-4 rounded-xl border border-white/10 bg-[#0b0e14] p-4 text-white">
               <h3 className="text-base font-semibold">{deviceLimit.message || 'Login Pending, Device Limit Reached'}</h3>
-              <p className="mt-1 text-xs text-gray-600">You can log out other devices to log in your device</p>
+              <p className="mt-1 text-xs text-slate-400">You can log out other devices to log in your device</p>
               <div className="mt-3 space-y-2">
                 {(deviceLimit.devices || []).map((d) => (
-                  <div key={d.deviceId} className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-white p-2.5">
+                  <div key={d.deviceId} className="flex items-center justify-between gap-3 rounded-lg border border-white/10 bg-[#121722] p-2.5">
                     <div>
-                      <div className="text-sm font-semibold">{d.deviceName || 'Active Device'}</div>
-                      <div className="text-[11px] text-gray-500">{formatLastSeen(d.lastSeenAt)}</div>
+                      <div className="text-sm font-semibold text-white">{d.deviceName || 'Active Device'}</div>
+                      <div className="text-[11px] text-slate-400">{formatLastSeen(d.lastSeenAt)}</div>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleLogoutDevice(d.deviceId)}
                       disabled={!!deviceActionLoadingId}
-                      className="rounded-md bg-[#1B3150] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-60"
+                      className="rounded-md bg-amber-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-60"
                     >
                       {deviceActionLoadingId === d.deviceId ? 'Logging out...' : 'Log Out'}
                     </button>
@@ -326,9 +326,9 @@ const Login = () => {
             </div>
           )}
 
-          <p className="mt-4 text-center text-sm text-gray-600">
+          <p className="mt-4 text-center text-sm text-slate-400">
             New here?{' '}
-            <Link to="/signup" className="font-semibold text-[#1B3150] hover:underline">
+            <Link to="/signup" className="font-semibold text-amber-400 hover:underline">
               Create an account
             </Link>
           </p>
