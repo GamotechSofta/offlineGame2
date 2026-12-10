@@ -25,6 +25,7 @@ import { cascadeDeleteSuperBookieHierarchy } from '../utils/bookieHierarchyDelet
 import { getPanelRevenueKpisForAdmin } from '../utils/panelRevenueDashboard.js';
 import Bet from '../models/bet/bet.js';
 import { Wallet } from '../models/wallet/wallet.js';
+import { getCasinoSettingsSnapshot, setCasinoGamesEnabled } from '../utils/casinoVisibility.js';
 
 /**
  * Admin login
@@ -1163,5 +1164,45 @@ export const getDpCommonList = async (req, res) => {
         res.status(200).json({ success: true, data: { list: DP_COMMON_LIST } });
     } catch (error) {
         res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+export const getAdminCasinoSettings = async (_req, res) => {
+    try {
+        const settings = await getCasinoSettingsSnapshot();
+        return res.status(200).json({ success: true, data: settings });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
+export const patchAdminCasinoSettings = async (req, res) => {
+    try {
+        if (typeof req.body?.casinoGamesEnabled !== 'boolean') {
+            return res.status(400).json({
+                success: false,
+                message: 'casinoGamesEnabled (boolean) is required',
+            });
+        }
+        await setCasinoGamesEnabled(req.body.casinoGamesEnabled, req.admin?._id || null);
+        const settings = await getCasinoSettingsSnapshot();
+
+        await logActivity({
+            action: 'update_casino_settings',
+            performedBy: req.admin?.username || 'Admin',
+            performedByType: req.admin?.role || 'super_admin',
+            targetType: 'settings',
+            targetId: 'global',
+            details: `Casino games visibility set to ${settings.dbCasinoGamesEnabled ? 'ON' : 'OFF'}`,
+            ip: getClientIp(req),
+        });
+
+        return res.status(200).json({
+            success: true,
+            message: `Casino games ${settings.casinoGamesEnabled ? 'enabled' : 'disabled'} successfully`,
+            data: settings,
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
     }
 };

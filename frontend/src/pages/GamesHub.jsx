@@ -32,6 +32,7 @@ const GamesHub = () => {
   const navigate = useNavigate();
   const [coreGames, setCoreGames] = useState([]);
   const [casinoGames, setCasinoGames] = useState([]);
+  const [casinoEnabled, setCasinoEnabled] = useState(true);
   const [selectedProvider, setSelectedProvider] = useState('all');
   const [visibleLimit, setVisibleLimit] = useState(24);
   const [loading, setLoading] = useState(true);
@@ -44,18 +45,27 @@ const GamesHub = () => {
       setLoading(true);
       setError('');
 
-      const [coreResult, orengResult] = await Promise.allSettled([
+      const [settingsResult, coreResult, orengResult] = await Promise.allSettled([
+        axios.get(`${API_BASE_URL}/games/settings`, { withCredentials: true }),
         axios.get(`${API_BASE_URL}/games`, { withCredentials: true }),
         axios.get(`${API_BASE_URL}/oreng/games`, { withCredentials: true }),
       ]);
 
+      const enabled =
+        settingsResult.status === 'fulfilled' && settingsResult.value?.data?.data
+          ? settingsResult.value.data.data.casinoGamesEnabled !== false
+          : (coreResult.status === 'fulfilled' && coreResult.value?.data?.casinoGamesEnabled === false) ||
+            (orengResult.status === 'fulfilled' && orengResult.value?.data?.casinoGamesEnabled === false)
+            ? false
+            : true;
+
       const nextCoreGames =
-        coreResult.status === 'fulfilled' && Array.isArray(coreResult.value?.data?.data)
+        enabled && coreResult.status === 'fulfilled' && Array.isArray(coreResult.value?.data?.data)
           ? coreResult.value.data.data
           : [];
 
       const nextCasinoGames =
-        orengResult.status === 'fulfilled' && Array.isArray(orengResult.value?.data?.data)
+        enabled && orengResult.status === 'fulfilled' && Array.isArray(orengResult.value?.data?.data)
           ? orengResult.value.data.data.map((g) => ({
               _id: `oreng-${g.id}`,
               name: g.name,
@@ -74,8 +84,16 @@ const GamesHub = () => {
         );
       }
 
+      const finalEnabled = enabled && (nextCoreGames.length > 0 || nextCasinoGames.length > 0);
+      setCasinoEnabled(finalEnabled);
       setCoreGames(nextCoreGames);
       setCasinoGames(nextCasinoGames);
+      try {
+        sessionStorage.setItem('og2CasinoEnabled', String(finalEnabled));
+      } catch {
+        // ignore storage error
+      }
+      window.dispatchEvent(new CustomEvent('casinoVisibilityUpdated', { detail: { enabled: finalEnabled } }));
     } catch (err) {
       setCoreGames([]);
       setCasinoGames([]);
@@ -282,20 +300,29 @@ const GamesHub = () => {
             </div>
           )}
 
-          {!loading && !error && coreGames.length === 0 && casinoGames.length === 0 && (
-            <div className="rounded-2xl border border-white/10 bg-[#121722] px-4 py-6 text-center text-sm font-medium text-slate-300">
-              No games found. Add games and refresh.
+          {!loading && !error && (!casinoEnabled || (coreGames.length === 0 && casinoGames.length === 0)) && (
+            <div className="rounded-2xl border border-white/10 bg-[#121722] px-4 py-8 text-center space-y-3">
+              <p className="text-sm font-medium text-slate-300">
+                Casino games are currently turned off.
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="!min-h-0 rounded-xl bg-amber-500 px-4 py-2 text-xs font-bold text-slate-950 hover:bg-amber-400 transition-colors"
+              >
+                Back to Home
+              </button>
             </div>
           )}
 
-          {!loading && !error && coreGames.length > 0 && (
+          {!loading && !error && casinoEnabled && coreGames.length > 0 && (
             <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 xl:grid-cols-4">
               {coreGames.map((game, index) => renderGameCard(game, index))}
             </div>
           )}
         </div>
 
-        {!loading && !error && (
+        {!loading && !error && casinoEnabled && casinoGames.length > 0 && (
           <section aria-label="Casino">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>

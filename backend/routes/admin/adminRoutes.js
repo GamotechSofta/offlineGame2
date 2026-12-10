@@ -16,6 +16,8 @@ import {
     setSecretDeclarePassword,
     getSpCommonList,
     getDpCommonList,
+    getAdminCasinoSettings,
+    patchAdminCasinoSettings,
 } from '../../controllers/adminController.js';
 import { getLogs } from '../../controllers/activityLogController.js';
 import { getAllSuperBookiesAdmin } from '../../controllers/bookieSuperBookieController.js';
@@ -90,6 +92,10 @@ router.patch('/me/secret-declare-password', verifySuperAdmin, setSecretDeclarePa
 // Payment UPI + limits (player Add Fund / Withdraw — super admin only)
 router.get('/payment-ui-config', verifySuperAdmin, getAdminPaymentUiConfig);
 router.patch('/payment-ui-config', verifySuperAdmin, patchAdminPaymentUiConfig);
+
+// Global casino games visibility toggle (Super Admin only)
+router.get('/casino-settings', verifySuperAdmin, getAdminCasinoSettings);
+router.patch('/casino-settings', verifySuperAdmin, patchAdminCasinoSettings);
 
 // SP Common list (SP Common game chart / reference)
 router.get('/config/sp-common-list', verifyAdmin, getSpCommonList);

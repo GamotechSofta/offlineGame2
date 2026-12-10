@@ -11,6 +11,7 @@ import {
     fetchOrengProviders,
     isValidOrengApiKey,
 } from '../services/orengService.js';
+import { getCasinoSettingsSnapshot } from '../utils/casinoVisibility.js';
 
 const roundCurrency = (value) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 
@@ -46,9 +47,18 @@ const resolveUserForSeamless = async ({ userId, token }) => {
  */
 export const getOrengProviders = async (req, res) => {
     try {
+        const settings = await getCasinoSettingsSnapshot();
+        if (!settings.casinoGamesEnabled) {
+            return res.status(200).json({
+                success: true,
+                casinoGamesEnabled: false,
+                data: [],
+            });
+        }
         const providers = await fetchOrengProviders({ currency: req.query?.currency });
         return res.status(200).json({
             success: true,
+            casinoGamesEnabled: true,
             data: Array.isArray(providers) ? providers : [],
         });
     } catch (error) {
@@ -65,6 +75,14 @@ export const getOrengProviders = async (req, res) => {
  */
 export const getOrengGames = async (req, res) => {
     try {
+        const settings = await getCasinoSettingsSnapshot();
+        if (!settings.casinoGamesEnabled) {
+            return res.status(200).json({
+                success: true,
+                casinoGamesEnabled: false,
+                data: [],
+            });
+        }
         const games = await fetchOrengGames({ currency: req.query?.currency });
         const list = Array.isArray(games) ? games : [];
         const providerFilter = String(req.query?.provider || '').trim().toLowerCase();
@@ -74,6 +92,7 @@ export const getOrengGames = async (req, res) => {
 
         return res.status(200).json({
             success: true,
+            casinoGamesEnabled: true,
             data: filtered,
         });
     } catch (error) {
@@ -94,6 +113,14 @@ export const launchOrengGame = async (req, res) => {
         const gid = String(req.params?.gid || req.body?.gid || '').trim();
         if (!gid) {
             return res.status(400).json({ success: false, message: 'gid is required' });
+        }
+
+        const settings = await getCasinoSettingsSnapshot();
+        if (!settings.casinoGamesEnabled) {
+            return res.status(403).json({
+                success: false,
+                message: 'Casino games are currently disabled',
+            });
         }
 
         const user = await User.findById(req.userId).select('_id username isActive').lean();

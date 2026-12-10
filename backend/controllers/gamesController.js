@@ -1,6 +1,7 @@
 import Game from '../models/games/games.js';
 import axios from 'axios';
 import dotenv from 'dotenv';
+import { getCasinoSettingsSnapshot } from '../utils/casinoVisibility.js';
 dotenv.config();
 
 const GAME_LAUNCH_URL = process.env.GAME_LAUNCH_URL;
@@ -46,8 +47,29 @@ const validateGamePayload = (payload, { partial = false } = {}) => {
     return null;
 };
 
+export const getPublicGameSettings = async (_req, res) => {
+    try {
+        const settings = await getCasinoSettingsSnapshot();
+        return res.status(200).json({
+            success: true,
+            data: { casinoGamesEnabled: settings.casinoGamesEnabled },
+        });
+    } catch (error) {
+        return res.status(500).json({ success: false, message: error.message });
+    }
+};
+
 export const getGames = async (req, res) => {
     try {
+        const settings = await getCasinoSettingsSnapshot();
+        if (!settings.casinoGamesEnabled) {
+            return res.status(200).json({
+                success: true,
+                casinoGamesEnabled: false,
+                data: [],
+            });
+        }
+
         const query = {};
         if ((req.query.includeInactive || '').toString() !== 'true') {
             // Include docs created via manual DB insert where isActive may be missing.
@@ -55,7 +77,7 @@ export const getGames = async (req, res) => {
         }
 
         const games = await Game.find(query).sort({ order: 1, name: 1 }).lean();
-        return res.status(200).json({ success: true, data: games });
+        return res.status(200).json({ success: true, casinoGamesEnabled: true, data: games });
     } catch (error) {
         return res.status(500).json({ success: false, message: error.message });
     }
@@ -76,6 +98,13 @@ export const getGameByCode = async (req, res) => {
         const includeInactive = (req.query.includeInactive || '').toString() === 'true';
         if (!gameCode) {
             return res.status(400).json({ success: false, message: 'gameCode is required' });
+        }
+
+        if (!includeInactive) {
+            const settings = await getCasinoSettingsSnapshot();
+            if (!settings.casinoGamesEnabled) {
+                return res.status(404).json({ success: false, message: 'Casino games are currently turned off' });
+            }
         }
 
         const query = includeInactive
@@ -171,6 +200,14 @@ export const launchGame = async (req, res) => {
         }
         if (!externalPlayerId) {
             return res.status(400).json({ success: false, message: 'externalPlayerId is required' });
+        }
+
+        const settings = await getCasinoSettingsSnapshot();
+        if (!settings.casinoGamesEnabled) {
+            return res.status(403).json({
+                success: false,
+                message: 'Casino games are currently disabled',
+            });
         }
 
         const game = await Game.findOne({ gameCode, isActive: { $ne: false } }).lean();

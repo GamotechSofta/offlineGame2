@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { API_BASE_URL } from '../config/api';
 
 const scrollToTop = () => {
   try {
@@ -23,6 +24,50 @@ const scrollToTop = () => {
 const BottomNavbar = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const [casinoEnabled, setCasinoEnabled] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('og2CasinoEnabled');
+      if (saved === 'false') return false;
+    } catch {
+      // ignore storage error
+    }
+    return true;
+  });
+
+  useEffect(() => {
+    let active = true;
+    const syncVisibility = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/games/settings`);
+        const json = await res.json().catch(() => ({}));
+        if (!active) return;
+        if (json?.success && json?.data && typeof json.data.casinoGamesEnabled === 'boolean') {
+          const next = json.data.casinoGamesEnabled;
+          setCasinoEnabled(next);
+          try {
+            sessionStorage.setItem('og2CasinoEnabled', String(next));
+          } catch {
+            // ignore storage error
+          }
+        }
+      } catch {
+        // keep cached visibility
+      }
+    };
+
+    const onVisibilityEvent = (e) => {
+      if (typeof e?.detail?.enabled === 'boolean') {
+        setCasinoEnabled(e.detail.enabled);
+      }
+    };
+
+    syncVisibility();
+    window.addEventListener('casinoVisibilityUpdated', onVisibilityEvent);
+    return () => {
+      active = false;
+      window.removeEventListener('casinoVisibilityUpdated', onVisibilityEvent);
+    };
+  }, []);
 
   const navItems = [
     {
@@ -112,6 +157,8 @@ const BottomNavbar = () => {
     }
   ];
 
+  const visibleNavItems = casinoEnabled ? navItems : navItems.filter((item) => item.id !== 'games');
+
   const isActive = (path) => {
     if (path === '/') {
       return location.pathname === '/';
@@ -130,7 +177,7 @@ const BottomNavbar = () => {
       }}
     >
       <div className="pointer-events-auto mx-auto flex max-w-md items-center justify-around gap-1 rounded-2xl border border-white/[0.1] bg-[#12161f]/95 px-2 py-1.5 backdrop-blur-xl shadow-[0_10px_32px_rgba(0,0,0,0.75)]">
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const active = isActive(item.path);
           return (
             <button

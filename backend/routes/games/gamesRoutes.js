@@ -5,6 +5,7 @@ import {
     deleteGame,
     getGameByCode,
     getGames,
+    getPublicGameSettings,
     launchGame,
     serveEmbedFrame,
     updateGame,
@@ -21,6 +22,7 @@ gamesRouter.patch('/update-game/:id', verifySuperAdmin, updateGame);
 gamesRouter.delete('/delete-game/:id', verifySuperAdmin, deleteGame);
 
 // Public — must be registered before /:gameCode
+gamesRouter.get('/settings', getPublicGameSettings);
 gamesRouter.get('/embed/frame', serveEmbedFrame);
 gamesRouter.get('/', getGames);
 gamesRouter.get('/:gameCode', getGameByCode);

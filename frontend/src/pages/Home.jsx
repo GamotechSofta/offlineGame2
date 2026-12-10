@@ -7,28 +7,6 @@ import { API_BASE_URL, clearUserSession, getAuthHeaders } from '../config/api';
 const GAME_LAUNCH_URL_KEY_PREFIX = 'og2GameEmbedLaunchUrl::';
 const GAME_LAUNCH_NAME_KEY_PREFIX = 'og2GameEmbedName::';
 
-const RECOMMENDED_GAMES_FALLBACK = [
-  { name: 'Point Rummy', category: 'rummy', image: '/images/game-rummy.jpg' },
-  { name: 'Omaha Poker', category: 'poker', image: '/images/game-poker.jpg' },
-  { name: 'Ludo', category: 'board', image: '/images/game-ludo.jpg' },
-  { name: '5 Card Draw Poker', category: 'poker', image: '/images/game-5card.jpg' },
-  { name: 'Pineapple Poker', category: 'poker', image: '/images/game-pineapple.jpg' },
-  { name: 'Teen Patti AK47', category: 'teenpatti', image: '/images/game-teenpatti.jpg' },
-];
-
-const TOP_GAMES_FALLBACK = [
-  { name: 'Lucky 7', category: 'other', image: '/images/game-lucky7.jpg' },
-  { name: 'Instant Lottery', category: 'lottery', path: '/lottery', image: '/images/game-lottery.jpg' },
-  { name: 'American Roulette', category: 'other', image: '/images/game-roulette.jpg' },
-  { name: 'Pool Rummy', category: 'rummy', image: '/images/game-poolrummy.jpg' },
-  { name: 'Point Rummy', category: 'rummy', image: '/images/game-rummy.jpg' },
-  { name: '5 Card Draw Poker', category: 'poker', image: '/images/game-5card.jpg' },
-  { name: 'Pineapple Poker', category: 'poker', image: '/images/game-pineapple.jpg' },
-  { name: 'Omaha Poker', category: 'poker', image: '/images/game-poker.jpg' },
-  { name: 'Teen Patti Classic', category: 'teenpatti', image: '/images/game-teenpatti.jpg' },
-  { name: 'Ludo Multiplayer', category: 'board', image: '/images/game-ludo.jpg' },
-];
-
 const SIDEBAR_PRIMARY = [
   {
     id: 'home',
@@ -230,6 +208,17 @@ const Home = () => {
   const [activeTab, setActiveTab] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [liveGames, setLiveGames] = useState([]);
+  const [gamesLoaded, setGamesLoaded] = useState(false);
+  const [casinoEnabled, setCasinoEnabled] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('og2CasinoEnabled');
+      if (saved === 'false') return false;
+      if (saved === 'true') return true;
+    } catch {
+      // ignore storage read error
+    }
+    return true;
+  });
   const [launchingKey, setLaunchingKey] = useState('');
   const [launchError, setLaunchError] = useState('');
   const [showAllGames, setShowAllGames] = useState(false);
@@ -239,15 +228,24 @@ const Home = () => {
   useEffect(() => {
     let mounted = true;
     const fetchGames = async () => {
-      const [coreRes, orengRes] = await Promise.allSettled([
+      const [settingsRes, coreRes, orengRes] = await Promise.allSettled([
+        axios.get(`${API_BASE_URL}/games/settings`, { withCredentials: true }),
         axios.get(`${API_BASE_URL}/games`, { withCredentials: true }),
         axios.get(`${API_BASE_URL}/oreng/games`, { withCredentials: true }),
       ]);
 
       if (!mounted) return;
 
+      const settingEnabled =
+        settingsRes.status === 'fulfilled' && settingsRes.value?.data?.data
+          ? settingsRes.value.data.data.casinoGamesEnabled !== false
+          : (coreRes.status === 'fulfilled' && coreRes.value?.data?.casinoGamesEnabled === false) ||
+            (orengRes.status === 'fulfilled' && orengRes.value?.data?.casinoGamesEnabled === false)
+            ? false
+            : true;
+
       const core =
-        coreRes.status === 'fulfilled' && Array.isArray(coreRes.value?.data?.data)
+        settingEnabled && coreRes.status === 'fulfilled' && Array.isArray(coreRes.value?.data?.data)
           ? coreRes.value.data.data.map((g) => ({
             id: g._id || g.gameCode,
             name: g.name,
@@ -259,7 +257,7 @@ const Home = () => {
           : [];
 
       const oreng =
-        orengRes.status === 'fulfilled' && Array.isArray(orengRes.value?.data?.data)
+        settingEnabled && orengRes.status === 'fulfilled' && Array.isArray(orengRes.value?.data?.data)
           ? orengRes.value.data.data.map((g) => ({
             id: `oreng-${g.id}`,
             gid: g.id,
@@ -271,7 +269,18 @@ const Home = () => {
           }))
           : [];
 
-      setLiveGames([...core, ...oreng]);
+      const combined = [...core, ...oreng];
+      const resolvedEnabled = settingEnabled && combined.length > 0;
+      setLiveGames(combined);
+      setCasinoEnabled(resolvedEnabled);
+      setGamesLoaded(true);
+
+      try {
+        sessionStorage.setItem('og2CasinoEnabled', String(resolvedEnabled));
+      } catch {
+        // ignore storage error
+      }
+      window.dispatchEvent(new CustomEvent('casinoVisibilityUpdated', { detail: { enabled: resolvedEnabled } }));
     };
 
     fetchGames();
@@ -394,8 +403,11 @@ const Home = () => {
     recRowRef.current.scrollBy({ left: dir * 320, behavior: 'smooth' });
   };
 
+  const showCasinoSections = casinoEnabled && (!gamesLoaded || liveGames.length > 0);
+
   const recommendedGames = useMemo(() => {
-    const source = liveGames.length > 0 ? liveGames : RECOMMENDED_GAMES_FALLBACK;
+    if (!showCasinoSections) return [];
+    const source = liveGames;
     const q = searchQuery.trim().toLowerCase();
     return source
       .filter((g) => {
@@ -404,17 +416,23 @@ const Home = () => {
         return true;
       })
       .slice(0, 6);
-  }, [liveGames, activeTab, searchQuery]);
+  }, [showCasinoSections, liveGames, activeTab, searchQuery]);
 
   const topGames = useMemo(() => {
-    const source = liveGames.length > 0 ? liveGames : TOP_GAMES_FALLBACK;
+    if (!showCasinoSections) return [];
+    const source = liveGames;
     const q = searchQuery.trim().toLowerCase();
     return source.filter((g) => {
       if (activeTab !== 'all' && g.category !== activeTab) return false;
       if (q && !String(g.name || '').toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [liveGames, activeTab, searchQuery]);
+  }, [showCasinoSections, liveGames, activeTab, searchQuery]);
+
+  const visibleSidebarCategories = useMemo(
+    () => (showCasinoSections ? SIDEBAR_CATEGORIES : SIDEBAR_CATEGORIES.filter((c) => c.id === 'markets')),
+    [showCasinoSections]
+  );
 
   const visibleTopGames = useMemo(() => {
     if (showAllGames || searchQuery.trim()) return topGames;
@@ -469,7 +487,7 @@ const Home = () => {
                 </div>
               )}
               <div className="space-y-1">
-                {SIDEBAR_CATEGORIES.map((item) => {
+                {visibleSidebarCategories.map((item) => {
                   const isActive = item.tabId && activeTab === item.tabId;
                   return (
                     <button
@@ -545,9 +563,16 @@ const Home = () => {
           <section className="relative w-full overflow-hidden bg-[#0d1017] home-enter">
             <button
               type="button"
-              onClick={() => navigate('/games')}
+              onClick={() => {
+                if (showCasinoSections) {
+                  navigate('/games');
+                } else {
+                  const el = document.getElementById('all-markets');
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+              }}
               className="group !min-h-0 block w-full cursor-pointer text-left"
-              aria-label="Open Casino Games"
+              aria-label={showCasinoSections ? 'Open Casino Games' : 'Explore Markets'}
             >
               <picture className="block w-full">
                 <source media="(min-width: 640px)" srcSet="/images/hero-banner-4k.png" />
@@ -562,7 +587,8 @@ const Home = () => {
           </section>
 
           <div className="relative z-10 -mt-8 sm:-mt-3 lg:-mt-4 space-y-4 sm:space-y-6 px-3 sm:px-6 md:px-8 lg:pl-20 lg:pr-8">
-            {/* Recommended Games */}
+            {/* Recommended Games (shown only when casino games are enabled and available) */}
+            {showCasinoSections && liveGames.length > 0 && (
             <section id="recommended-games-section" aria-label="Recommended Games" className="relative home-enter home-enter-delay-1">
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -652,9 +678,11 @@ const Home = () => {
                 </button>
               </div>
             </section>
+            )}
 
             {/* Real-Time Live Wins & Search Bar */}
             <section aria-label="Live Wins and Search" className="space-y-3 home-enter home-enter-delay-1">
+              {showCasinoSections && liveGames.length > 0 && (
               <div className="flex items-center gap-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#11151e] px-3 py-2">
                 <div className="flex shrink-0 items-center gap-2 border-r border-white/10 pr-3">
                   <span className="relative flex h-2 w-2">
@@ -692,6 +720,7 @@ const Home = () => {
                   </div>
                 </div>
               </div>
+              )}
 
               <div className="relative">
                 <svg
@@ -709,7 +738,7 @@ const Home = () => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search games, markets..."
+                  placeholder={showCasinoSections ? 'Search games, markets...' : 'Search markets...'}
                   className="w-full rounded-xl border border-white/[0.08] bg-[#11151e] py-2.5 pl-10 pr-9 text-xs sm:text-sm text-white placeholder-slate-500 transition focus:border-amber-400/50 focus:outline-none"
                 />
                 {searchQuery && (
@@ -771,7 +800,8 @@ const Home = () => {
             {/* Popular Markets & All Markets */}
             <Section1 searchQuery={searchQuery} onSearchChange={setSearchQuery} hideSearchInput />
 
-            {/* Casino & Featured Games Grid */}
+            {/* Casino & Featured Games Grid (shown only when casino games are enabled and available) */}
+            {showCasinoSections && liveGames.length > 0 && (
             <section aria-label="Casino Games" className="home-enter home-enter-delay-3">
               <div className="mb-3 flex items-center justify-between">
                 <h2 className="text-base font-semibold tracking-tight text-white">
@@ -852,6 +882,7 @@ const Home = () => {
               </div>
               )}
             </section>
+            )}
           </div>
         </main>
       </div>

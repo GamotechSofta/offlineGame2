@@ -29,6 +29,10 @@ const Settings = () => {
     const [paymentUiLoading, setPaymentUiLoading] = useState(false);
     const [paymentUiSaving, setPaymentUiSaving] = useState(false);
     const [paymentUiMessage, setPaymentUiMessage] = useState(null);
+    const [casinoSettings, setCasinoSettings] = useState({ casinoGamesEnabled: true, dbCasinoGamesEnabled: true, envLocked: false });
+    const [casinoLoading, setCasinoLoading] = useState(false);
+    const [casinoSaving, setCasinoSaving] = useState(false);
+    const [casinoMsg, setCasinoMsg] = useState(null);
 
     useEffect(() => {
         if (!isSuperAdmin) return undefined;
@@ -65,6 +69,54 @@ const Settings = () => {
         })();
         return () => { cancelled = true; };
     }, [isSuperAdmin]);
+
+    useEffect(() => {
+        if (!isSuperAdmin) return undefined;
+        let cancelled = false;
+        (async () => {
+            setCasinoLoading(true);
+            try {
+                const res = await fetchWithAuth(`${API_BASE_URL}/admin/casino-settings`);
+                if (res.status === 401) return;
+                const json = await res.json().catch(() => ({}));
+                if (!cancelled && res.ok && json.success && json.data) {
+                    setCasinoSettings(json.data);
+                }
+            } catch {
+                // keep defaults
+            } finally {
+                if (!cancelled) setCasinoLoading(false);
+            }
+        })();
+        return () => { cancelled = true; };
+    }, [isSuperAdmin]);
+
+    const handleToggleCasinoGames = async () => {
+        if (!isSuperAdmin || casinoSaving || casinoSettings.envLocked) return;
+        const nextEnabled = !casinoSettings.dbCasinoGamesEnabled;
+        setCasinoSaving(true);
+        setCasinoMsg(null);
+        try {
+            const res = await fetchWithAuth(`${API_BASE_URL}/admin/casino-settings`, {
+                method: 'PATCH',
+                body: JSON.stringify({ casinoGamesEnabled: nextEnabled }),
+            });
+            if (res.status === 401) return;
+            const json = await res.json().catch(() => ({}));
+            if (!res.ok || !json.success) {
+                throw new Error(json?.message || 'Failed to update casino visibility');
+            }
+            if (json.data) setCasinoSettings(json.data);
+            setCasinoMsg({
+                type: 'success',
+                text: `Casino games turned ${nextEnabled ? 'ON' : 'OFF'}. Player UI updates automatically.`,
+            });
+        } catch (err) {
+            setCasinoMsg({ type: 'error', text: err.message || 'Failed to update casino visibility' });
+        } finally {
+            setCasinoSaving(false);
+        }
+    };
 
     const savePaymentUi = async (e) => {
         e.preventDefault();
@@ -268,6 +320,60 @@ const Settings = () => {
                         </form>
                     </div>
                 </div>
+
+                {isSuperAdmin && (
+                    <div className="rounded-xl border border-gray-200 bg-white shadow-lg overflow-hidden min-w-0 w-full">
+                        <h2 className="text-lg font-bold text-orange-500 bg-white px-4 py-3 border-b border-gray-200">
+                            Casino Games Visibility
+                        </h2>
+                        <div className="p-4 space-y-4">
+                            <p className="text-gray-500 text-sm">
+                                Control whether Casino &amp; Provider games are shown to players across the Home screen,
+                                Games Hub, and mobile navigation bar. When turned OFF, only Markets and Lottery remain visible.
+                            </p>
+                            {casinoLoading ? (
+                                <p className="text-sm text-gray-500">Loading…</p>
+                            ) : (
+                                <div className="flex items-center justify-between gap-4 rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                                    <div>
+                                        <p className="text-sm font-semibold text-gray-800">
+                                            Status:{' '}
+                                            <span className={casinoSettings.casinoGamesEnabled ? 'text-emerald-600' : 'text-rose-600'}>
+                                                {casinoSettings.casinoGamesEnabled ? 'ON (Visible in Player UI)' : 'OFF (Hidden from Player UI)'}
+                                            </span>
+                                        </p>
+                                        {casinoSettings.envLocked && (
+                                            <p className="text-xs text-amber-600 mt-0.5">
+                                                Locked OFF by server environment variable (CASINO_GAMES_ENABLED=false).
+                                            </p>
+                                        )}
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleToggleCasinoGames}
+                                        disabled={casinoSaving || casinoSettings.envLocked}
+                                        className={`px-4 py-2 rounded-lg text-sm font-semibold text-white transition-colors disabled:opacity-50 ${
+                                            casinoSettings.dbCasinoGamesEnabled
+                                                ? 'bg-rose-600 hover:bg-rose-500'
+                                                : 'bg-emerald-600 hover:bg-emerald-500'
+                                        }`}
+                                    >
+                                        {casinoSaving
+                                            ? 'Updating...'
+                                            : casinoSettings.dbCasinoGamesEnabled
+                                                ? 'Turn OFF'
+                                                : 'Turn ON'}
+                                    </button>
+                                </div>
+                            )}
+                            {casinoMsg && (
+                                <p className={`text-sm ${casinoMsg.type === 'success' ? 'text-green-600' : 'text-red-500'}`}>
+                                    {casinoMsg.text}
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                )}
 
                 {isSuperAdmin && (
                     <div className="rounded-xl border border-gray-200 bg-white shadow-lg overflow-hidden min-w-0 w-full">
